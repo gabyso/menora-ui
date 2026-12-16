@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "allowJs": false,
+    "declaration": true,
+    "declarationMap": true,
+    "esModuleInterop": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleDetection": "force",
+    "moduleResolution": "Bundler",
+    "paths": {
+      "@menora-ui/behaviors": ["./packages/behaviors/src/index.ts"],
+      "@menora-ui/contracts": ["./packages/contracts/src/index.ts"],
+      "@menora-ui/components": ["./packages/components/src/index.ts"],
+      "@menora-ui/components-legacy": ["./legacy/components/src/index.tsx"],
+      "@menora-ui/native": ["./packages/native/src/index.tsx"],
+      "@menora-ui/tokens": ["./packages/tokens/src/index.d.ts"],
+      "@menora-ui/tokens/source": ["./packages/tokens/src/tokens.tokens.json"]
+    },
+    "noEmit": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "sourceMap": true,
+    "strict": true,
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "useUnknownInCatchVariables": true,
+    "verbatimModuleSyntax": true
+  }
+}

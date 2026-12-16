@@ -1,0 +1,39 @@
+{
+  "name": "@menora-ui/tokens",
+  "version": "0.1.0",
+  "description": "Cross-platform semantic design tokens for Menora UI",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": [
+    "./dist/css/variables.css"
+  ],
+  "files": [
+    "dist",
+    "src"
+  ],
+  "main": "./dist/js/index.cjs",
+  "module": "./dist/js/index.js",
+  "types": "./dist/js/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/js/index.d.ts",
+      "import": "./dist/js/index.js",
+      "require": "./dist/js/index.cjs"
+    },
+    "./css": "./dist/css/variables.css",
+    "./json": "./dist/json/tokens.json",
+    "./source": "./src/tokens.tokens.json"
+  },
+  "scripts": {
+    "build": "pnpm validate && node build.mjs",
+    "test": "pnpm validate",
+    "typecheck": "pnpm validate",
+    "validate": "node scripts/validate.mjs"
+  },
+  "devDependencies": {
+    "style-dictionary": "5.8.0"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

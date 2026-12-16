@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Compatibility review'
+  short_description: 'Review runtime and API compatibility'
+  default_prompt: 'Use $compatibility-review to assess this change across supported lanes.'

@@ -1,0 +1,29 @@
+{
+  "name": "@menora-ui/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "storybook build",
+    "dev": "storybook dev --port 6006",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@menora-ui/components": "workspace:^",
+    "@menora-ui/tokens": "workspace:^"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.5",
+    "@storybook/addon-docs": "11.0.5",
+    "@storybook/react-vite": "11.0.5",
+    "@types/react": "catalog:modern",
+    "@types/react-dom": "catalog:modern",
+    "react": "catalog:modern",
+    "react-dom": "catalog:modern",
+    "storybook": "11.0.5",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

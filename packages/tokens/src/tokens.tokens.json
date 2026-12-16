@@ -1,0 +1,56 @@
+{
+  "color": {
+    "$type": "color",
+    "palette": {
+      "blue900": { "$value": "#003B70" },
+      "blue700": { "$value": "#005A9C" },
+      "red700": { "$value": "#B42318" },
+      "white": { "$value": "#FFFFFF" },
+      "gray950": { "$value": "#111827" },
+      "gray700": { "$value": "#374151" },
+      "gray200": { "$value": "#E5E7EB" },
+      "gray50": { "$value": "#F9FAFB" }
+    },
+    "surface": {
+      "default": { "$value": "{color.palette.white}" },
+      "subtle": { "$value": "{color.palette.gray50}" }
+    },
+    "text": {
+      "primary": { "$value": "{color.palette.gray950}" },
+      "secondary": { "$value": "{color.palette.gray700}" }
+    },
+    "action": {
+      "primary": { "$value": "{color.palette.blue900}" },
+      "primaryHover": { "$value": "{color.palette.blue700}" },
+      "onPrimary": { "$value": "{color.palette.white}" },
+      "danger": { "$value": "{color.palette.red700}" },
+      "onDanger": { "$value": "{color.palette.white}" }
+    },
+    "border": {
+      "default": { "$value": "{color.palette.gray200}" }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "0": { "$value": { "value": 0, "unit": "px" } },
+    "1": { "$value": { "value": 4, "unit": "px" } },
+    "2": { "$value": { "value": 8, "unit": "px" } },
+    "3": { "$value": { "value": 12, "unit": "px" } },
+    "4": { "$value": { "value": 16, "unit": "px" } },
+    "6": { "$value": { "value": 24, "unit": "px" } },
+    "8": { "$value": { "value": 32, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "small": { "$value": { "value": 4, "unit": "px" } },
+    "medium": { "$value": { "value": 8, "unit": "px" } },
+    "pill": { "$value": { "value": 999, "unit": "px" } }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": { "$value": { "value": 120, "unit": "ms" } },
+      "standard": { "$value": { "value": 200, "unit": "ms" } }
+    }
+  }
+}

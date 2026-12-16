@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Security review'
+  short_description: 'Review security-sensitive UI and supply-chain changes'
+  default_prompt: 'Use $security-review to assess this Menora UI change and verify the relevant risks.'

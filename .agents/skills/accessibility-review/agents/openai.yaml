@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Accessibility review'
+  short_description: 'Review accessible interaction and visual behavior'
+  default_prompt: 'Use $accessibility-review to audit this Menora UI component and document the evidence.'

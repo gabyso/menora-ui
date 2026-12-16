@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Component workflow'
+  short_description: 'Plan and ship public components safely'
+  default_prompt: 'Use $component-workflow to design and implement this public component.'

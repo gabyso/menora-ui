@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Next.js compatibility review'
+  short_description: 'Review SSR, hydration, and router integration'
+  default_prompt: 'Use $next-compatibility-review to assess this Next.js integration against the compatibility matrix.'

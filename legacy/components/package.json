@@ -1,0 +1,51 @@
+{
+  "name": "@menora-ui/components-legacy",
+  "version": "0.1.0",
+  "description": "MUI v4 and React 16/17 migration renderer for Menora UI",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@menora-ui/tokens": "workspace:^",
+    "jss": "catalog:legacy",
+    "jss-rtl": "catalog:legacy"
+  },
+  "peerDependencies": {
+    "@material-ui/core": ">=4.9.0 <5",
+    "react": ">=16.14.0 <18",
+    "react-dom": ">=16.14.0 <18"
+  },
+  "devDependencies": {
+    "@material-ui/core": "catalog:legacy",
+    "@menora-ui/behaviors": "workspace:^",
+    "@menora-ui/contracts": "workspace:^",
+    "@types/react": "catalog:legacy",
+    "@types/react-dom": "catalog:legacy",
+    "react": "catalog:legacy",
+    "react-dom": "catalog:legacy",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

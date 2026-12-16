@@ -1,0 +1,70 @@
+packages:
+  - apps/*
+  - legacy/*
+  - packages/*
+
+catalog:
+  '@types/node': 26.6.12
+  '@types/stylis': 4.2.7
+  typescript: 6.0.3
+  vite: 8.4.3
+  vitest: 5.1.1
+
+catalogs:
+  modern:
+    '@emotion/cache': 11.14.0
+    '@emotion/react': 11.14.0
+    '@emotion/styled': 11.14.1
+    '@mui/material': 9.6.0
+    '@types/react': 19.3.3
+    '@types/react-dom': 19.3.0
+    react: 19.3.0
+    react-dom: 19.3.0
+    react-is: 19.3.0
+    stylis: 4.4.0
+  bridge:
+    '@emotion/cache': 11.14.0
+    '@emotion/react': 11.14.0
+    '@emotion/styled': 11.14.1
+    '@mui/material': 5.18.0
+    '@types/react': 18.3.12
+    '@types/react-dom': 18.3.1
+    react: 18.2.0
+    react-dom: 18.2.0
+    react-is: 18.2.0
+    stylis: 4.4.0
+    stylis-plugin-rtl: 2.1.1
+  legacy:
+    '@material-ui/core': 4.12.4
+    '@types/react': 16.14.71
+    '@types/react-dom': 16.9.25
+    jss: 10.10.0
+    jss-rtl: 0.3.0
+    react: 16.14.0
+    react-dom: 16.14.0
+    react-is: 16.13.1
+  native:
+    '@types/react': 19.3.3
+    react: 19.3.0
+    react-native: 0.88.2
+    react-native-paper: 5.15.5
+    react-native-safe-area-context: 5.11.1
+
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+trustPolicy: no-downgrade
+trustLockfile: false
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  esbuild: true
+saveExact: true
+autoInstallPeers: false
+strictPeerDependencies: true
+preferWorkspacePackages: true
+linkWorkspacePackages: true
+disallowWorkspaceCycles: true
+
+overrides:
+  '@bundled-es-modules/glob>glob': 14.0.6
+  'glob@14.0.6>minimatch': 11.0.10

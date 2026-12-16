@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {},
+    "preserveSymlinks": true,
+    "target": "ES2017"
+  },
+  "include": ["src", "vite.config.ts"]
+}

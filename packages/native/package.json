@@ -1,0 +1,50 @@
+{
+  "name": "@menora-ui/native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "React Native Paper pilot renderer for Menora UI",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "react-native": "./src/index.tsx",
+  "exports": {
+    ".": {
+      "react-native": "./src/index.tsx",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@menora-ui/behaviors": "workspace:^",
+    "@menora-ui/contracts": "workspace:^",
+    "@menora-ui/tokens": "workspace:^"
+  },
+  "peerDependencies": {
+    "react": ">=19.3.0 <20",
+    "react-native": ">=0.88.0 <0.89",
+    "react-native-paper": ">=5.15.0 <6",
+    "react-native-safe-area-context": ">=5.0.0 <6"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:native",
+    "react": "catalog:native",
+    "react-native": "catalog:native",
+    "react-native-paper": "catalog:native",
+    "react-native-safe-area-context": "catalog:native",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

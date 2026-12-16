@@ -1,0 +1,61 @@
+{
+  "name": "@menora-ui/components",
+  "version": "0.1.0",
+  "description": "Public Menora UI components for supported MUI runtimes",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@emotion/cache": "catalog:modern",
+    "@menora-ui/tokens": "workspace:^",
+    "stylis": "catalog:modern",
+    "stylis-plugin-rtl": "catalog:bridge"
+  },
+  "peerDependencies": {
+    "@emotion/react": ">=11.11.0 <12",
+    "@emotion/styled": ">=11.11.0 <12",
+    "@mui/material": ">=5.15.0 <10",
+    "react": ">=18.2.0 <20",
+    "react-dom": ">=18.2.0 <20"
+  },
+  "devDependencies": {
+    "@emotion/react": "catalog:modern",
+    "@emotion/styled": "catalog:modern",
+    "@menora-ui/behaviors": "workspace:^",
+    "@menora-ui/contracts": "workspace:^",
+    "@mui/material": "catalog:modern",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "catalog:bridge",
+    "@types/react-dom": "catalog:bridge",
+    "@types/stylis": "catalog:",
+    "jsdom": "29.1.1",
+    "react": "catalog:modern",
+    "react-dom": "catalog:modern",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

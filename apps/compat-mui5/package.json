@@ -1,0 +1,30 @@
+{
+  "name": "@menora-ui/compat-mui5",
+  "version": "0.0.0",
+  "description": "Private MUI v5 consumer compatibility fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@menora-ui/components": "workspace:^"
+  },
+  "devDependencies": {
+    "@emotion/react": "catalog:bridge",
+    "@emotion/styled": "catalog:bridge",
+    "@mui/material": "catalog:bridge",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@types/react": "catalog:bridge",
+    "@types/react-dom": "catalog:bridge",
+    "jsdom": "29.1.1",
+    "react": "catalog:bridge",
+    "react-dom": "catalog:bridge",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

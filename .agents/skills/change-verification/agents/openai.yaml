@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Change verification'
+  short_description: 'Run proportionate repository verification'
+  default_prompt: 'Use $change-verification to verify this change before handoff.'
