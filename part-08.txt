@@ -1,0 +1,430 @@
+MENORA UI | R2 TO R3 | PART 08/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/select/select-docs.tsx =====
+import { Select } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, StateMatrix } from '../shared/component-docs';
+
+const options = [
+  { value: 'health', label: 'Health insurance' },
+  { value: 'car', label: 'Car insurance' },
+  { value: 'life', label: 'Life insurance', disabled: true },
+];
+
+export function SelectDocumentation({
+  children,
+  api,
+  expanded,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  expanded: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecule"
+      title="Select"
+      description="A single-choice field, composed of a native label, selection trigger and shared passive option row."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Select states"
+          states={[
+            {
+              label: 'Empty',
+              description: 'Prompt before choosing',
+              preview: <Select id="doc-select-empty" label="Insurance" options={options} />,
+            },
+            {
+              label: 'Selected',
+              description: 'Displays selected label',
+              preview: (
+                <Select
+                  id="doc-select-value"
+                  label="Insurance"
+                  options={options}
+                  defaultValue="health"
+                />
+              ),
+            },
+            {
+              label: 'Disabled',
+              description: 'Cannot open or update',
+              preview: (
+                <Select id="doc-select-disabled" label="Insurance" options={options} disabled />
+              ),
+            },
+            {
+              label: 'Invalid',
+              description: 'App-owned validation feedback',
+              preview: (
+                <Select
+                  id="doc-select-invalid"
+                  label="Insurance"
+                  options={options}
+                  error="Choose an insurance type"
+                />
+              ),
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Expanded options">{expanded}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Choose Select for a fixed, single-choice list. Use stable unique option values. Select
+          reports the value, not the rendered label; a name prop submits the selected value.
+          Validate selection at the application layer. For editable filtering choose Autocomplete;
+          for actions use Menu.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/select/select-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/shared/component-docs.tsx =====
+import type { ReactNode } from 'react';
+
+interface DocsPageProps {
+  children: ReactNode;
+  description: string;
+  eyebrow: string;
+  title: string;
+}
+
+interface DocsSectionProps {
+  children: ReactNode;
+  description?: string;
+  title: string;
+}
+
+interface ExampleProps {
+  children: ReactNode;
+  detail?: string;
+  label: string;
+}
+
+export function DocsPage({ children, description, eyebrow, title }: DocsPageProps) {
+  return (
+    <div className="component-docs">
+      <header className="component-docs__header">
+        <p className="component-docs__eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </header>
+
+      <main className="component-docs__content">{children}</main>
+    </div>
+  );
+}
+
+export function DocsSection({ children, description, title }: DocsSectionProps) {
+  return (
+    <section className="component-docs__section">
+      <header>
+        <h2>{title}</h2>
+        {description ? <p>{description}</p> : null}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export function Example({ children, detail, label }: ExampleProps) {
+  return (
+    <div className="component-docs__example" role="listitem">
+      <div className="component-docs__example-preview">{children}</div>
+      <strong>{label}</strong>
+      {detail ? <span className="component-docs__example-detail">{detail}</span> : null}
+    </div>
+  );
+}
+
+interface StateMatrixProps {
+  label: string;
+  states: readonly {
+    label: string;
+    description?: string;
+    preview: ReactNode;
+  }[];
+}
+
+export function StateMatrix({ label, states }: StateMatrixProps) {
+  return (
+    <div className="component-docs__matrix">
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">State</th>
+            <th scope="col">Preview</th>
+          </tr>
+        </thead>
+        <tbody>
+          {states.map((state) => (
+            <tr key={state.label}>
+              <th scope="row">
+                <strong>{state.label}</strong>
+                {state.description ? <span>{state.description}</span> : null}
+              </th>
+              <td>
+                <div inert>{state.preview}</div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+===== END FILE: apps/storybook/src/shared/component-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/sidebar/sidebar-docs.tsx =====
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+export function SidebarDocumentation({
+  children,
+  api,
+  examples,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  examples: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Organisms"
+      title="Sidebar"
+      description="Reusable navigation with expanded and compact presentation, also usable inside Drawer."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Composition examples">{examples}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          The caller owns current page selection and may control the collapsed state. Provide icons
+          for collapsed destinations; on small viewports compose the same Sidebar in a Drawer.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/sidebar/sidebar-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/skeleton/skeleton-docs.tsx =====
+import { Skeleton } from '@menora-ui/components';
+import { Space3 } from '@menora-ui/tokens';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+function SkeletonShapeGallery() {
+  return (
+    <div className="component-docs__strip" role="list" aria-label="Skeleton shapes">
+      <Example label="Circular" detail="40 × 40">
+        <Skeleton variant="circular" width={40} height={40} animation={false} />
+      </Example>
+      <Example label="Rounded" detail="160 × 64">
+        <Skeleton variant="rounded" width={160} height={64} animation={false} />
+      </Example>
+      <Example label="Rectangular" detail="160 × 64">
+        <Skeleton variant="rectangular" width={160} height={64} animation={false} />
+      </Example>
+      <Example label="Text" detail="160 × 28">
+        <Skeleton width={160} height={28} animation={false} />
+      </Example>
+    </div>
+  );
+}
+
+export function SkeletonProfileExample() {
+  return (
+    <>
+      <section
+        aria-label="Profile"
+        aria-busy="true"
+        style={{
+          display: 'grid',
+          gap: Space3,
+          inlineSize: '100%',
+          maxInlineSize: '360px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: Space3 }}>
+          <Skeleton variant="circular" width={40} height={40} />
+          <div style={{ flex: 1, minInlineSize: 0 }}>
+            <Skeleton width="70%" height={28} />
+            <Skeleton width="50%" height={20} />
+          </div>
+        </div>
+        <Skeleton variant="rounded" width="100%" height={120} />
+        <Skeleton width="85%" height={20} />
+      </section>
+      <span className="sr-only" role="status">
+        Loading profile…
+      </span>
+    </>
+  );
+}
+
+export function SkeletonDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      title="Skeleton"
+      eyebrow="Atom"
+      description="Decorative placeholders that reserve the eventual content dimensions while data is loading."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Shapes">
+        <SkeletonShapeGallery />
+      </DocsSection>
+      <DocsSection title="Animation">
+        <div className="component-docs__strip" role="list" aria-label="Skeleton animations">
+          <Example label="Pulse">
+            <Skeleton variant="rounded" width={160} height={64} animation="pulse" />
+          </Example>
+          <Example label="Wave">
+            <Skeleton variant="rounded" width={160} height={64} animation="wave" />
+          </Example>
+          <Example label="Static">
+            <Skeleton variant="rounded" width={160} height={64} animation={false} />
+          </Example>
+        </div>
+        <p>
+          Pulse is the default; wave is optional. Use static placeholders when motion is
+          unnecessary. Both animations stop automatically for reduced-motion preferences.
+        </p>
+      </DocsSection>
+      <DocsSection title="Profile loading composition">
+        <SkeletonProfileExample />
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Match the eventual content dimensions to minimize layout shifts. Use Skeleton as a passive
+          placeholder and let the containing region own the loading state.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/skeleton/skeleton-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/switch/switch-docs.tsx =====
+import { Switch } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example, StateMatrix } from '../shared/component-docs';
+
+export function SwitchDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage title="Switch" eyebrow="Atom" description="An immediately applied on/off setting.">
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Switch states"
+          states={[
+            {
+              label: 'Off',
+              preview: <Switch aria-label="Off" />,
+            },
+            {
+              label: 'On',
+              preview: <Switch aria-label="On" defaultChecked />,
+            },
+            {
+              label: 'Disabled',
+              preview: <Switch aria-label="Disabled" disabled />,
+            },
+            {
+              label: 'Disabled on',
+              description: 'Preserves selection while unavailable.',
+              preview: <Switch aria-label="Disabled on" disabled defaultChecked />,
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Visible label">
+        <div className="component-docs__strip" role="list" aria-label="Label composition">
+          <Example label="Native label">
+            <span className="component-docs__choice-label" lang="he">
+              <Switch id="choice-doc-example" defaultChecked />
+              <label htmlFor="choice-doc-example">התראות</label>
+            </span>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use Switch for an immediately applied setting and Checkbox for a choice submitted later
+          with a form. Associate a native label with the Switch id.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/switch/switch-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/tab/tab-docs.tsx =====
+import { Tab, CheckIcon } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function TabDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      description="The individual tab control. Tabs owns selection, keyboard navigation and linked panels."
+      eyebrow="Atom"
+      title="Tab"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States and variants">
+        <div className="component-docs__state-grid" role="list" aria-label="Tab examples">
+          <Example label="Unselected">
+            <div role="tablist" aria-label="Unselected">
+              <Tab>Overview</Tab>
+            </div>
+          </Example>
+          <Example label="Selected">
+            <div role="tablist" aria-label="Selected">
+              <Tab selected>Overview</Tab>
+            </div>
+          </Example>
+          <Example label="With count">
+            <div role="tablist" aria-label="Count">
+              <Tab icon={<CheckIcon size="small" />} count={3}>
+                Documents
+              </Tab>
+            </div>
+          </Example>
+          <Example label="Disabled">
+            <div role="tablist" aria-label="Disabled">
+              <Tab disabled>Unavailable</Tab>
+            </div>
+          </Example>
+          <Example label="Pill">
+            <div role="tablist" aria-label="Pill">
+              <Tab selected variant="pill">
+                Overview
+              </Tab>
+            </div>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use Tabs in product code. Tab is a building block; standalone specimens here show its
+          presentation and semantic state only.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/tab/tab-docs.tsx =====

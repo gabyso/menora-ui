@@ -1,0 +1,469 @@
+MENORA UI | R2 TO R3 | PART 07/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/nested-list/nested-list-docs.tsx =====
+import { NestedList } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function NestedListDocumentation({
+  children,
+  api,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+}) {
+  return (
+    <DocsPage
+      description="A content hierarchy using repeatable expandable rows and nested native lists."
+      eyebrow="Molecule"
+      title="NestedList"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Expansion and hierarchy">
+        <div className="component-docs__state-grid" role="list" aria-label="NestedList examples">
+          <Example label="Collapsed">
+            <NestedList
+              label="Categories"
+              items={[
+                {
+                  value: 'insurance',
+                  label: 'Insurance',
+                  children: [{ value: 'home', label: 'Home' }],
+                },
+              ]}
+            />
+          </Example>
+          <Example label="Expanded">
+            <NestedList
+              label="Categories"
+              defaultExpanded={['insurance']}
+              items={[
+                {
+                  value: 'insurance',
+                  label: 'Insurance',
+                  children: [{ value: 'home', label: 'Home' }],
+                },
+              ]}
+            />
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Provide globally unique values in a hierarchy, and onSelect only for leaves that need
+          action. Parent rows reveal their child lists.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/nested-list/nested-list-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/pagination/pagination.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { DocsPage, DocsSection } from '../shared/component-docs';
+import * as Stories from './pagination.stories';
+
+<Meta of={Stories} />
+
+<DocsPage
+  eyebrow="Molecule"
+  title="Pagination"
+  description="Native Material table pagination with page-size selection, range summary and page navigation."
+>
+  <DocsSection title="Playground">
+    <div className="component-docs__workbench">
+      <Canvas layout="padded" meta={Stories} of={Stories.Default} sourceState="hidden" />
+      <Controls of={Stories.Default} />
+    </div>
+  </DocsSection>
+  <DocsSection title="States">
+    <h3>Last page with first and last actions</h3>
+    <Canvas of={Stories.FirstAndLast} sourceState="hidden" />
+    <h3>Single page</h3>
+    <Canvas of={Stories.SinglePage} sourceState="hidden" />
+    <h3>Empty</h3>
+    <Canvas of={Stories.Empty} sourceState="hidden" />
+    <h3>Disabled</h3>
+    <Canvas of={Stories.Disabled} sourceState="hidden" />
+    <h3>Narrow layout</h3>
+    <Canvas of={Stories.Narrow} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Usage">
+    <p>
+      Use Pagination below a table, not for numbered page navigation. The page index is zero-based.
+      Provide a non-negative row count, a positive page size and a valid page index. The consumer
+      controls slicing, fetching and resetting the page to zero when page size or filters change.
+      Native Material TablePagination owns boundary states and navigation.
+    </p>
+    <p>
+      Localize the range and controls through labelRowsPerPage, labelDisplayedRows and
+      getItemAriaLabel.
+    </p>
+  </DocsSection>
+  <DocsSection title="Compatibility">
+    <p>
+      The molecule is supported by the modern package. Material v4 lacks the native first/last and
+      disabled APIs, so we do not publish a divergent legacy paging engine. If a native grid
+      pagination slot is added in future, share the class-scoped pagination styles rather than
+      replacing its adapter with this component.
+    </p>
+  </DocsSection>
+  <DocsSection title="API">
+    <ArgTypes of={Stories.Default} exclude={['key']} />
+  </DocsSection>
+</DocsPage>
+===== END FILE: apps/storybook/src/pagination/pagination.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/pagination/pagination.stories.tsx =====
+import { Pagination, type PaginationProps } from '@menora-ui/components';
+import { useArgs } from 'storybook/preview-api';
+import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+import { defaultSummary } from '../story-control';
+
+const defaultArgs = {
+  count: 47,
+  page: 0,
+  rowsPerPage: 5,
+  rowsPerPageOptions: [5, 10, 25],
+  showFirstButton: false,
+  showLastButton: false,
+  disabled: false,
+} satisfies Partial<PaginationProps>;
+
+const controls = [
+  'count',
+  'page',
+  'rowsPerPage',
+  'rowsPerPageOptions',
+  'showFirstButton',
+  'showLastButton',
+  'disabled',
+];
+const meta = preview.meta({
+  title: 'Molecules/Pagination',
+  component: Pagination,
+  parameters: {
+    layout: 'padded',
+    controls: { include: controls },
+    docs: { controls: { include: controls } },
+  },
+  args: { ...defaultArgs, onPageChange: fn(), onRowsPerPageChange: fn() },
+  argTypes: {
+    count: { control: { type: 'number', min: 0, step: 1 } },
+    page: { control: { type: 'number', min: 0, step: 1 } },
+    rowsPerPage: { control: 'inline-radio', options: [5, 10, 25] },
+    rowsPerPageOptions: { control: 'object', table: defaultSummary('[5, 10, 25]') },
+    showFirstButton: { control: 'boolean', table: defaultSummary(false) },
+    showLastButton: { control: 'boolean', table: defaultSummary(false) },
+    disabled: { control: 'boolean', table: defaultSummary(false) },
+    onPageChange: { control: false, table: { category: 'Events' } },
+    onRowsPerPageChange: { control: false, table: { category: 'Events' } },
+    getItemAriaLabel: { control: false },
+    labelDisplayedRows: { control: false },
+  },
+  render: function Render(args: PaginationProps) {
+    const [, updateArgs] = useArgs();
+    // Controls can temporarily send a page past the last row or a size absent
+    // from the option set. Keep the specimen valid without changing component behavior.
+    const count = Math.max(0, Math.trunc(args.count));
+    const rowsPerPage = Math.max(1, Math.trunc(args.rowsPerPage));
+    const page = Math.min(
+      Math.max(0, Math.trunc(args.page)),
+      Math.max(0, Math.ceil(count / rowsPerPage) - 1),
+    );
+    const options = args.rowsPerPageOptions ?? defaultArgs.rowsPerPageOptions;
+    const rowsPerPageOptions = [
+      ...new Set([...options.filter((size) => Number.isInteger(size) && size > 0), rowsPerPage]),
+    ];
+    return (
+      <Pagination
+        {...args}
+        count={count}
+        page={page}
+        rowsPerPage={rowsPerPage}
+        rowsPerPageOptions={rowsPerPageOptions}
+        onPageChange={(page) => {
+          args.onPageChange(page);
+          updateArgs({ page });
+        }}
+        onRowsPerPageChange={(size) => {
+          args.onRowsPerPageChange(size);
+          updateArgs({ rowsPerPage: size, page: 0 });
+        }}
+      />
+    );
+  },
+});
+export const Default = meta.story({
+  parameters: {
+    docs: {
+      source: {
+        code: `<Pagination
+  count={filteredRows.length}
+  page={page}
+  rowsPerPage={pageSize}
+  onPageChange={setPage}
+  onRowsPerPageChange={(size) => {
+    setPageSize(size);
+    setPage(0);
+  }}
+/>`,
+      },
+    },
+  },
+  tags: ['!dev'],
+  name: 'Pagination',
+});
+export const FirstAndLast = meta.story({
+  tags: ['!dev'],
+  name: 'Last page with first and last actions',
+  args: { page: 9, showFirstButton: true, showLastButton: true },
+});
+export const SinglePage = meta.story({ tags: ['!dev'], name: 'Single page', args: { count: 3 } });
+export const Empty = meta.story({ tags: ['!dev'], args: { count: 0 } });
+export const Disabled = meta.story({ tags: ['!dev'], args: { disabled: true } });
+export const Narrow = meta.story({
+  tags: ['!dev'],
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <div style={{ maxInlineSize: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+export const Interaction = meta.story({
+  name: 'Page and size interaction',
+  tags: ['dev', '!autodocs'],
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('1–5 of 47')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Go to previous page' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go to next page' }));
+    await expect(await canvas.findByText('6–10 of 47')).toBeVisible();
+    await expect(args.onPageChange).toHaveBeenLastCalledWith(1);
+    await userEvent.click(canvas.getByRole('combobox', { name: /rows per page/i }));
+    await userEvent.click(await screen.findByRole('option', { name: '10' }));
+    await expect(await canvas.findByText('1–10 of 47')).toBeVisible();
+    await expect(args.onRowsPerPageChange).toHaveBeenLastCalledWith(10);
+  },
+});
+===== END FILE: apps/storybook/src/pagination/pagination.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/radio-group/radio-group-docs.tsx =====
+import { RadioGroup } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+const options = [
+  { value: 'email', label: 'Email' },
+  { value: 'sms', label: 'SMS' },
+  { value: 'post', label: 'Post', disabled: true },
+];
+
+export function RadioGroupDocumentation({
+  children,
+  api,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+}) {
+  return (
+    <DocsPage
+      title="Radio group"
+      eyebrow="Molecule"
+      description="A labeled selection made by composing individual Menora Radio atoms."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <div className="component-docs__strip" role="list" aria-label="Group states">
+          <Example label="No selection">
+            <RadioGroup
+              id="radio-doc-none"
+              name="radio-doc-none"
+              label="Notification channel"
+              options={options}
+            />
+          </Example>
+          <Example label="Disabled">
+            <RadioGroup
+              id="radio-doc-disabled"
+              name="radio-doc-disabled"
+              label="Notification channel"
+              options={options}
+              disabled
+              defaultValue="email"
+            />
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Provide a stable unique id, a group name and distinct values for each option. Use
+          defaultValue for uncontrolled selection or value with onChange for controlled selection.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/radio-group/radio-group-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/radio/radio-docs.tsx =====
+import { Radio } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example, StateMatrix } from '../shared/component-docs';
+
+export function RadioDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      title="Radio"
+      eyebrow="Atom"
+      description="One native choice in a mutually exclusive group."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Radio states"
+          states={[
+            {
+              label: 'Unchecked',
+              preview: <Radio aria-label="Unchecked" name="radio-docs-default" value="example" />,
+            },
+            {
+              label: 'Checked',
+              preview: (
+                <Radio
+                  aria-label="Checked"
+                  name="radio-docs-checked"
+                  value="example"
+                  defaultChecked
+                />
+              ),
+            },
+            {
+              label: 'Error',
+              preview: <Radio aria-label="Error" name="radio-docs-error" value="example" error />,
+            },
+            {
+              label: 'Disabled',
+              preview: (
+                <Radio aria-label="Disabled" name="radio-docs-disabled" value="example" disabled />
+              ),
+            },
+            {
+              label: 'Disabled checked',
+              description: 'Preserves selection while unavailable.',
+              preview: (
+                <Radio
+                  aria-label="Disabled checked"
+                  name="radio-docs-disabled-checked"
+                  value="example"
+                  disabled
+                  defaultChecked
+                />
+              ),
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Visible label">
+        <div className="component-docs__strip" role="list" aria-label="Label composition">
+          <Example label="Native label">
+            <span className="component-docs__choice-label" lang="he">
+              <Radio
+                id="choice-doc-example"
+                name="radio-docs-label"
+                value="example"
+                defaultChecked
+              />
+              <label htmlFor="choice-doc-example">דואר אלקטרוני</label>
+            </span>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Compose Radios in RadioGroup for exclusive selection. Standalone options in a group share
+          the same name and have distinct values; associate a native label with each id.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/radio/radio-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/search-field/search-field-docs.tsx =====
+import { SearchField } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example, StateMatrix } from '../shared/component-docs';
+
+export function SearchFieldDocumentation({
+  children,
+  api,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecule"
+      title="Search field"
+      description="The Input primitive combined with a decorative search icon and a clear action."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Search field states"
+          states={[
+            {
+              label: 'Empty',
+              description: 'Clear appears only after editing',
+              preview: <SearchField label="Search" placeholder="Search" />,
+            },
+            {
+              label: 'Filled',
+              description: 'Clear with one action or Escape',
+              preview: <SearchField label="Search" defaultValue="Statement" />,
+            },
+            {
+              label: 'Disabled',
+              description: 'Input and clear action are disabled',
+              preview: <SearchField label="Search" defaultValue="Statement" disabled />,
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Sizes">
+        <div className="component-docs__strip" role="list">
+          {(['small', 'medium', 'large'] as const).map((size) => (
+            <Example key={size} label={size}>
+              <SearchField label={`Search ${size}`} size={size} defaultValue="Policy" />
+            </Example>
+          ))}
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use onValueChange to filter locally, or onSearch to submit on Enter. A controlled value
+          requires onValueChange. The standard small IconButton remains adjacent to preserve the
+          approved 40px target and Input heights rather than introducing a 24px action.
+        </p>
+        <p>Localize label and clearLabel as needed.</p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/search-field/search-field-docs.tsx =====

@@ -1,0 +1,409 @@
+MENORA UI | R2 TO R3 | PART 04/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/dialog/dialog.stories.tsx =====
+import { Button, Dialog, TextField, type DialogProps } from '@menora-ui/components';
+import { useState, useRef } from 'react';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+function Sample({
+  title,
+  description,
+  children,
+  onOpenChange,
+  destructive = false,
+  initiallyOpen = false,
+  openLabel = 'Open dialog',
+  cancelLabel = 'Cancel',
+  confirmLabel = 'Continue',
+  ...args
+}: DialogProps & {
+  destructive?: boolean;
+  initiallyOpen?: boolean;
+  openLabel?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const cancel = useRef<HTMLButtonElement>(null);
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    onOpenChange(next);
+  }
+  return (
+    <>
+      <Button onClick={() => changeOpen(true)}>{openLabel}</Button>
+      <Dialog
+        {...args}
+        title={title}
+        {...(description != null ? { description } : {})}
+        open={open}
+        initialFocusRef={cancel}
+        onOpenChange={changeOpen}
+        footer={
+          <>
+            <Button ref={cancel} variant="ghost" tone="neutral" onClick={() => changeOpen(false)}>
+              {cancelLabel}
+            </Button>
+            <Button tone={destructive ? 'danger' : 'primary'} onClick={() => changeOpen(false)}>
+              {confirmLabel}
+            </Button>
+          </>
+        }
+      >
+        {children ?? 'Review your information before continuing.'}
+      </Dialog>
+    </>
+  );
+}
+const meta = preview.meta({
+  title: 'Molecules/Dialog',
+  component: Dialog,
+  args: {
+    title: 'Review details',
+    description: 'Confirm your information.',
+    size: 'small',
+    open: false,
+    onOpenChange: fn(),
+  },
+  argTypes: {
+    size: { control: 'inline-radio', options: ['small', 'medium'] },
+    open: { control: false },
+    onOpenChange: { control: false },
+  },
+});
+export const Default = meta.story({
+  parameters: {
+    docs: {
+      source: {
+        code: 'import { Dialog, Button } from "@menora-ui/components";\n\n<Dialog open={open} onOpenChange={setOpen} title="Review details"\n  footer={<Button onClick={() => setOpen(false)}>Continue</Button>}>\n  Review your information.\n</Dialog>;',
+      },
+    },
+  },
+  tags: ['!dev'],
+  render: (args: DialogProps) => <Sample {...args} />,
+});
+export const Keyboard = meta.story({
+  render: (args: DialogProps) => <Sample {...args} />,
+  play: async ({ canvasElement }) => {
+    const opener = within(canvasElement).getByRole('button', { name: 'Open dialog' });
+    await userEvent.click(opener);
+    const page = within(canvasElement.ownerDocument.body);
+    const modal = await page.findByRole('dialog', { name: 'Review details' });
+    await expect(modal).toHaveAttribute('aria-modal', 'true');
+    for (let index = 0; index < 4; index += 1) {
+      await userEvent.tab();
+      await expect(modal.contains(canvasElement.ownerDocument.activeElement)).toBe(true);
+    }
+    await userEvent.keyboard('{Escape}');
+    await expect(opener).toHaveFocus();
+  },
+});
+export const Destructive = meta.story({
+  tags: ['!dev'],
+  args: { title: 'Delete saved draft?', description: 'This action cannot be undone.' },
+  parameters: { controls: { disable: true } },
+  render: (args: DialogProps) => (
+    <Sample
+      {...args}
+      initiallyOpen
+      destructive
+      openLabel="Review deletion"
+      confirmLabel="Delete draft"
+    >
+      The saved information will be removed permanently.
+    </Sample>
+  ),
+});
+export const WithAForm = meta.story({
+  tags: ['!dev'],
+  args: {
+    title: 'Update details',
+    description: 'Use the form to edit your information.',
+    size: 'medium',
+  },
+  parameters: { controls: { disable: true } },
+  render: (args: DialogProps) => (
+    <Sample {...args} initiallyOpen confirmLabel="Save">
+      <TextField id="dialog-account-name" label="Account name" />
+    </Sample>
+  ),
+});
+===== END FILE: apps/storybook/src/dialog/dialog.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/disclosure/disclosure-docs.tsx =====
+import { Disclosure, CheckIcon } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function DisclosureDocumentation({
+  children,
+  api,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+}) {
+  return (
+    <DocsPage
+      description="A heading trigger and its linked content panel, composed with the shared row anatomy."
+      eyebrow="Molecule"
+      title="Disclosure"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States and content">
+        <div className="component-docs__state-grid" role="list" aria-label="Disclosure examples">
+          <Example label="Closed">
+            <Disclosure title="Payment details">Payment history.</Disclosure>
+          </Example>
+          <Example label="Open">
+            <Disclosure
+              title="Payment details"
+              defaultOpen
+              icon={<CheckIcon />}
+              description="View account details"
+            >
+              Payment history.
+            </Disclosure>
+          </Example>
+          <Example label="Disabled">
+            <Disclosure title="Payment details" disabled>
+              Payment history.
+            </Disclosure>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use a Disclosure to reveal one related block. For multiple coordinated sections, use
+          Accordion.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/disclosure/disclosure-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/drawer/drawer-docs.tsx =====
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+export function DrawerDocumentation({
+  children,
+  api,
+  examples,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  examples: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecules"
+      title="Drawer"
+      description="A modal panel attached to an inline edge composed with Menora controls."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Composition examples">{examples}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Control open and onOpenChange in the calling component. Choose the logical side and size;
+          compose explicit footer actions. Use flush for content that needs the full panel width.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/drawer/drawer-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/drawer/drawer.stories.tsx =====
+import { Button, Drawer, type DrawerProps } from '@menora-ui/components';
+import { useState, useRef } from 'react';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+function Sample({
+  title,
+  description,
+  children,
+  onOpenChange,
+  initiallyOpen = false,
+  openLabel = 'Open drawer',
+  cancelLabel = 'Cancel',
+  confirmLabel = 'Continue',
+  ...args
+}: DrawerProps & {
+  openLabel?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
+  initiallyOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const cancel = useRef<HTMLButtonElement>(null);
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    onOpenChange(next);
+  }
+  return (
+    <>
+      <Button onClick={() => changeOpen(true)}>{openLabel}</Button>
+      <Drawer
+        {...args}
+        title={title}
+        {...(description != null ? { description } : {})}
+        open={open}
+        initialFocusRef={cancel}
+        onOpenChange={changeOpen}
+        footer={
+          <>
+            <Button ref={cancel} variant="ghost" tone="neutral" onClick={() => changeOpen(false)}>
+              {cancelLabel}
+            </Button>
+            <Button onClick={() => changeOpen(false)}>{confirmLabel}</Button>
+          </>
+        }
+      >
+        {children ?? 'Review your information before continuing.'}
+      </Drawer>
+    </>
+  );
+}
+const meta = preview.meta({
+  title: 'Molecules/Drawer',
+  component: Drawer,
+  args: {
+    title: 'Review details',
+    description: 'Confirm your information.',
+    size: 'medium',
+    open: false,
+    onOpenChange: fn(),
+    side: 'end',
+    flush: false,
+  },
+  argTypes: {
+    size: { control: 'inline-radio', options: ['small', 'medium'] },
+    side: { control: 'inline-radio', options: ['start', 'end'] },
+    flush: { control: 'boolean' },
+    open: { control: false },
+    onOpenChange: { control: false },
+  },
+});
+export const Default = meta.story({
+  parameters: {
+    docs: {
+      source: {
+        code: 'import { Drawer, Button } from "@menora-ui/components";\n\n<Drawer open={open} onOpenChange={setOpen} title="Review details"\n  footer={<Button onClick={() => setOpen(false)}>Continue</Button>}>\n  Review your information.\n</Drawer>;',
+      },
+    },
+  },
+  tags: ['!dev'],
+  render: (args: DrawerProps) => <Sample {...args} />,
+});
+export const Keyboard = meta.story({
+  render: (args: DrawerProps) => <Sample {...args} />,
+  play: async ({ canvasElement }) => {
+    const opener = within(canvasElement).getByRole('button', { name: 'Open drawer' });
+    await userEvent.click(opener);
+    const page = within(canvasElement.ownerDocument.body);
+    const modal = await page.findByRole('dialog', { name: 'Review details' });
+    await expect(modal).toHaveAttribute('aria-modal', 'true');
+    await userEvent.keyboard('{Escape}');
+    await expect(opener).toHaveFocus();
+  },
+});
+export const StartSmall = meta.story({
+  tags: ['!dev'],
+  name: 'Start · Small',
+  parameters: { controls: { disable: true } },
+  render: (args: DrawerProps) => <Sample {...args} side="start" size="small" initiallyOpen />,
+});
+export const EndMedium = meta.story({
+  tags: ['!dev'],
+  name: 'End · Medium',
+  parameters: { controls: { disable: true } },
+  render: (args: DrawerProps) => <Sample {...args} side="end" size="medium" initiallyOpen />,
+});
+===== END FILE: apps/storybook/src/drawer/drawer.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/getting-started/getting-started.mdx =====
+import { Meta } from '@storybook/addon-docs/blocks';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+
+<Meta title="Foundations/Getting started" />
+
+<DocsPage
+  eyebrow="Foundation"
+  title="Getting started"
+  description="The developer reference for Menora UI."
+>
+  <DocsSection title="Choose a package">
+    <ul>
+      <li>
+        <strong>@menora-ui/components</strong> — applications using MUI 5 or the modern supported
+        renderer.
+      </li>
+      <li>
+        <strong>@menora-ui/components-legacy</strong> — legacy MUI 4 applications during migration.
+      </li>
+      <li>
+        <strong>@menora-ui/tokens</strong> — shared design tokens.
+      </li>
+    </ul>
+    <p>
+      Use MenoraProvider from the selected component package to establish the theme and layout
+      direction. Check the project compatibility documentation before installing.
+    </p>
+  </DocsSection>
+  <DocsSection title="Explore components">
+    <p>
+      Use the Playground to change props and interact with a component. Choose RTL or LTR using the
+      toolbar. Compare meaningful examples and consult the API for available props. Select Show code
+      on a Canvas to inspect its source; complex examples may provide an illustrative integration
+      snippet.
+    </p>
+  </DocsSection>
+  <DocsSection title="Accessibility">
+    <p>
+      Keyboard interaction, focus visibility, semantic controls, RTL and reduced-motion support are
+      built into the components and verified by dedicated tests. Consumers remain responsible for
+      meaningful labels, validation feedback, correct composition and accessibility of the whole
+      application.
+    </p>
+  </DocsSection>
+</DocsPage>
+===== END FILE: apps/storybook/src/getting-started/getting-started.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/header/header-docs.tsx =====
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+export function HeaderDocumentation({
+  children,
+  api,
+  examples,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  examples: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Organisms"
+      title="Header"
+      description="A responsive application header composed from navigation, search and explicit actions."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Composition examples">{examples}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          The caller owns navigation and authentication. Use activeValue and onNavigate to control
+          navigation; provide search and action slots as needed. Header does not impose sticky
+          positioning.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/header/header-docs.tsx =====

@@ -1,0 +1,417 @@
+MENORA UI | R2 TO R3 | PART 09/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/table-cell-content/table-cell-content-docs.tsx =====
+import { Avatar, Badge, TableCellContent } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, StateMatrix } from '../shared/component-docs';
+
+export function TableCellContentDocumentation({
+  children,
+  api,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+}) {
+  return (
+    <DocsPage
+      title="Table cell content"
+      eyebrow="Atom"
+      description="Passive table cell content for text, tabular numbers and an optional decorative prefix."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Content variants">
+        <StateMatrix
+          label="Table cell content variants"
+          states={[
+            {
+              label: 'Text',
+              description: 'Standard cell text.',
+              preview: <TableCellContent>MN-1042</TableCellContent>,
+            },
+            {
+              label: 'Numeric',
+              description: 'Tabular numbers align consistent digit widths.',
+              preview: (
+                <TableCellContent numeric>
+                  <bdi>₪240.00</bdi>
+                </TableCellContent>
+              ),
+            },
+            {
+              label: 'Secondary',
+              description: 'Supporting content on a background with sufficient contrast.',
+              preview: <TableCellContent secondary>Awaiting review</TableCellContent>,
+            },
+            {
+              label: 'Avatar',
+              description: 'Compose a decorative existing Avatar alongside the name.',
+              preview: (
+                <TableCellContent leading={<Avatar name="Dana Cohen" size="small" decorative />}>
+                  Dana Cohen
+                </TableCellContent>
+              ),
+            },
+            {
+              label: 'Badge',
+              description: 'Compose an existing Badge as the meaningful cell value.',
+              preview: (
+                <TableCellContent>
+                  <Badge tone="primary">Active</Badge>
+                </TableCellContent>
+              ),
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use inside a real table cell. The parent owns sorting and selection. Supply essential
+          content in children; the optional leading slot is decorative. Long values truncate within
+          the available width. Use secondary text only on backgrounds with sufficient contrast.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/table-cell-content/table-cell-content-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/table-toolbar/table-toolbar.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { DocsPage, DocsSection } from '../shared/component-docs';
+import * as Stories from './table-toolbar.stories';
+
+<Meta of={Stories} />
+
+<DocsPage
+  eyebrow="Molecule"
+  title="Table toolbar"
+  description="SearchField, action slots and selection status above a table."
+>
+  <DocsSection title="Playground">
+    <div className="component-docs__workbench">
+      <Canvas layout="padded" meta={Stories} of={Stories.Default} sourceState="hidden" />
+      <Controls of={Stories.Default} />
+    </div>
+  </DocsSection>
+  <DocsSection title="States">
+    <h3>Selected rows</h3>
+    <Canvas of={Stories.WithSelection} sourceState="hidden" />
+    <h3>Narrow layout</h3>
+    <Canvas of={Stories.Narrow} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Usage">
+    <p>
+      The consumer owns filtering and row selection. Compose existing Button or IconButton actions
+      in the actions slot. Omit selectedCount when the table does not expose a selection, and supply
+      zero when selection is supported but empty.
+    </p>
+    <p>
+      Localize the search and clear labels and use formatSelectionCount when custom count messages
+      are needed.
+    </p>
+  </DocsSection>
+  <DocsSection title="API">
+    <ArgTypes of={Stories.Default} exclude={['key']} />
+  </DocsSection>
+</DocsPage>
+===== END FILE: apps/storybook/src/table-toolbar/table-toolbar.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/table-toolbar/table-toolbar.stories.tsx =====
+import { Button, TableToolbar, type TableToolbarProps } from '@menora-ui/components';
+import { useArgs } from 'storybook/preview-api';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+const controls = ['label', 'searchLabel', 'query', 'selectedCount'];
+const meta = preview.meta({
+  title: 'Molecules/TableToolbar',
+  component: TableToolbar,
+  parameters: {
+    layout: 'padded',
+    controls: { include: controls },
+    docs: { controls: { include: controls } },
+  },
+  args: {
+    label: 'Policies toolbar',
+    searchLabel: 'Search policies',
+    query: '',
+    selectedCount: 0,
+    onQueryChange: fn(),
+    actions: (
+      <Button size="small" variant="outline">
+        Active only
+      </Button>
+    ),
+  },
+  argTypes: {
+    label: { control: 'text' },
+    searchLabel: { control: 'text' },
+    query: { control: 'text' },
+    selectedCount: { control: { type: 'number', min: 0, step: 1 } },
+    actions: { control: false, table: { category: 'Slots' } },
+    onQueryChange: { control: false, table: { category: 'Events' } },
+    formatSelectionCount: { control: false },
+  },
+  render: function Render(args: TableToolbarProps) {
+    const [, updateArgs] = useArgs();
+    return (
+      <TableToolbar
+        {...args}
+        onQueryChange={(query) => {
+          args.onQueryChange(query);
+          updateArgs({ query });
+        }}
+      />
+    );
+  },
+});
+export const Default = meta.story({
+  parameters: {
+    docs: {
+      source: {
+        code: `<TableToolbar
+  label="Policies toolbar"
+  searchLabel="Search policies"
+  query={query}
+  onQueryChange={setQuery}
+  selectedCount={selectedIds.length}
+  actions={<Button onClick={showActive}>Active only</Button>}
+/>`,
+      },
+    },
+  },
+  tags: ['!dev'],
+  name: 'Table toolbar',
+});
+export const WithSelection = meta.story({
+  tags: ['!dev'],
+  name: 'With selection',
+  args: { selectedCount: 3 },
+});
+export const Narrow = meta.story({
+  tags: ['!dev'],
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <div style={{ maxInlineSize: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+export const Interaction = meta.story({
+  name: 'Search interaction',
+  tags: ['dev', '!autodocs'],
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('group', { name: 'Policies toolbar' })).toBeVisible();
+    for (const [index, character] of Array.from('Dana').entries()) {
+      await userEvent.type(canvas.getByRole('searchbox', { name: 'Search policies' }), character);
+      await canvas.findByDisplayValue('Dana'.slice(0, index + 1));
+    }
+    await expect(args.onQueryChange).toHaveBeenLastCalledWith('Dana');
+    await expect(canvas.getByRole('status')).toHaveTextContent('0 selected');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
+    await expect(await canvas.findByDisplayValue('')).toHaveFocus();
+    await expect(args.onQueryChange).toHaveBeenLastCalledWith('');
+  },
+});
+===== END FILE: apps/storybook/src/table-toolbar/table-toolbar.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/tabs/tabs-docs.tsx =====
+import { Tabs } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function TabsDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      description="Local view switching with linked content panels, composed from Tab and Badge."
+      eyebrow="Molecule"
+      title="Tabs"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Selection and panels">
+        <div className="component-docs__state-grid" role="list" aria-label="Tabs examples">
+          <Example label="Underline">
+            <Tabs
+              label="Overview"
+              items={[
+                { value: 'one', label: 'Overview', content: 'Overview content' },
+                { value: 'two', label: 'Documents', count: 3, content: 'Documents' },
+              ]}
+            />
+          </Example>
+          <Example label="Pill">
+            <Tabs
+              label="Overview"
+              variant="pill"
+              items={[
+                { value: 'one', label: 'Overview', content: 'Overview content' },
+                { value: 'two', label: 'Documents', content: 'Documents' },
+              ]}
+            />
+          </Example>
+          <Example label="Vertical">
+            <Tabs
+              label="Overview"
+              orientation="vertical"
+              items={[
+                { value: 'one', label: 'Overview', content: 'Overview content' },
+                { value: 'two', label: 'Documents', content: 'Documents' },
+              ]}
+            />
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Provide accessible tablist label, unique values and each tab panel. Use manual activation
+          for expensive or delayed content. KeepMounted preserves panel state.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/tabs/tabs-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/testing/documentation-policy.test.ts =====
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
+
+function collectDocs(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return collectDocs(path);
+    return entry.name.endsWith('.mdx') || entry.name.endsWith('-docs.tsx') ? [path] : [];
+  });
+}
+
+const docs = collectDocs(sourceRoot).map((path) => ({
+  path: relative(sourceRoot, path),
+  source: readFileSync(path, 'utf8'),
+}));
+
+function matchingDocs(pattern: RegExp) {
+  return docs.filter(({ source }) => pattern.test(source)).map(({ path }) => path);
+}
+
+describe('developer-first Storybook documentation', () => {
+  it('uses native source disclosure rather than inline code or custom toggles', () => {
+    expect(docs.length).toBeGreaterThan(0);
+    expect(matchingDocs(/<(?:Source|pre|details)(?:\s|>)/)).toEqual([]);
+    expect(matchingDocs(/sourceState\s*=\s*["'](?:shown|none)["']/)).toEqual([]);
+  });
+
+  it('centralizes common accessibility guidance on Getting started', () => {
+    expect(matchingDocs(/title\s*=\s*["'][^"']*accessibility[^"']*["']/i)).toEqual([
+      join('getting-started', 'getting-started.mdx'),
+    ]);
+  });
+
+  it('does not duplicate transient interaction states in static galleries', () => {
+    expect(matchingDocs(/title\s*=\s*["']Interaction states["']/i)).toEqual([]);
+  });
+});
+===== END FILE: apps/storybook/src/testing/documentation-policy.test.ts =====
+
+===== BEGIN FILE: apps/storybook/src/text-field/text-field-docs.tsx =====
+import { TextField } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example, StateMatrix } from '../shared/component-docs';
+
+export function TextFieldDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      eyebrow="Molecule"
+      title="Text field"
+      description="A native label and feedback associated with the bordered Input primitive."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Text field states"
+          states={[
+            {
+              label: 'Required',
+              description: 'Native required semantics',
+              preview: (
+                <TextField
+                  id="doc-required"
+                  label="Email"
+                  required
+                  description="Used for contact"
+                />
+              ),
+            },
+            {
+              label: 'Invalid',
+              description: 'Error replaces help text',
+              preview: (
+                <TextField
+                  id="doc-error"
+                  label="Email"
+                  defaultValue="wrong"
+                  error="Enter a valid email"
+                />
+              ),
+            },
+            {
+              label: 'Disabled',
+              description: 'Unavailable to edit',
+              preview: (
+                <TextField
+                  id="doc-disabled"
+                  label="Email"
+                  defaultValue="user@example.com"
+                  disabled
+                />
+              ),
+            },
+            {
+              label: 'Read-only',
+              description: 'Can be selected but not edited',
+              preview: (
+                <TextField
+                  id="doc-readonly"
+                  label="Email"
+                  readOnly
+                  defaultValue="user@example.com"
+                />
+              ),
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Sizes">
+        <div className="component-docs__strip" role="list">
+          {(['small', 'medium', 'large'] as const).map((size) => (
+            <Example key={size} label={size}>
+              <TextField id={`doc-field-${size}`} label="Account" size={size} />
+            </Example>
+          ))}
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Supply a unique, stable ID for native label association across the React 16 and modern
+          renderers. Validation remains application-owned. Use the Input slots for caller-owned
+          passive prefixes and independently accessible actions.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/text-field/text-field-docs.tsx =====

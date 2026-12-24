@@ -1,0 +1,386 @@
+MENORA UI | R2 TO R3 | PART 02/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/accordion/accordion-docs.tsx =====
+import { Accordion } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function AccordionDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      description="A group of coordinated Disclosures for reviewing or comparing sections."
+      eyebrow="Molecule"
+      title="Accordion"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Expansion patterns">
+        <div className="component-docs__state-grid" role="list" aria-label="Accordion examples">
+          <Example label="Single">
+            <Accordion
+              items={[
+                { value: 'one', title: 'Personal details', content: 'Your details' },
+                { value: 'two', title: 'Payments', content: 'Your payments' },
+              ]}
+              defaultValue={['one']}
+            />
+          </Example>
+          <Example label="Multiple">
+            <Accordion
+              type="multiple"
+              items={[
+                { value: 'one', title: 'Personal details', content: 'Your details' },
+                { value: 'two', title: 'Payments', content: 'Your payments' },
+              ]}
+              defaultValue={['one', 'two']}
+            />
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Single mode closes the other section when a new one opens. Multiple mode allows
+          independent sections for comparison. Supply unique values.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/accordion/accordion-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/autocomplete/autocomplete-docs.tsx =====
+import { Autocomplete } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, StateMatrix } from '../shared/component-docs';
+
+const options = [
+  { value: 'health', label: 'Health insurance' },
+  { value: 'car', label: 'Car insurance' },
+];
+
+export function AutocompleteDocumentation({
+  children,
+  api,
+  expanded,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  expanded: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecule"
+      title="Autocomplete"
+      description="Editable single-choice filtering composed from the Input, option row and clear action."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Autocomplete states"
+          states={[
+            {
+              label: 'Empty',
+              description: 'Type to filter options',
+              preview: (
+                <Autocomplete id="doc-autocomplete-empty" label="Insurance" options={options} />
+              ),
+            },
+            {
+              label: 'Selected',
+              description: 'Shows the selected label',
+              preview: (
+                <Autocomplete
+                  id="doc-autocomplete-selected"
+                  label="Insurance"
+                  options={options}
+                  defaultValue="health"
+                />
+              ),
+            },
+            {
+              label: 'Disabled',
+              description: 'Input and clear action disabled',
+              preview: (
+                <Autocomplete
+                  id="doc-autocomplete-disabled"
+                  label="Insurance"
+                  options={options}
+                  defaultValue="health"
+                  disabled
+                />
+              ),
+            },
+            {
+              label: 'Error',
+              description: 'App-owned validation feedback',
+              preview: (
+                <Autocomplete
+                  id="doc-autocomplete-invalid"
+                  label="Insurance"
+                  options={options}
+                  error="Choose an insurance type"
+                />
+              ),
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Expanded options">{expanded}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use Autocomplete when users need to filter a local options array before choosing an
+          existing value. A temporary search draft is not the committed value. This release does not
+          fetch remote data or permit free-text submission. The clear control uses the approved
+          small IconButton, adjacent to the Input.
+        </p>
+        <p>
+          Localize the label, clear action, empty text and feedback in the consuming application.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/autocomplete/autocomplete-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/avatar/avatar-docs.tsx =====
+import { Avatar } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function AvatarDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      title="Avatar"
+      eyebrow="Atom"
+      description="A person's image or a predictable brand-neutral fallback."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection
+        title="Sizes"
+        description="Use small in compact rows, medium in cards, and large in profile surfaces."
+      >
+        <div className="component-docs__strip" role="list" aria-label="Avatar sizes">
+          <Example label="Small" detail="24px">
+            <Avatar name="Maya Levi" size="small" />
+          </Example>
+          <Example label="Medium" detail="40px">
+            <Avatar name="Maya Levi" />
+          </Example>
+          <Example label="Large" detail="56px">
+            <Avatar name="Maya Levi" size="large" />
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection
+        title="Fallbacks"
+        description="Use initials for known names and the generic icon when initials are not helpful."
+      >
+        <div className="component-docs__strip" aria-label="Avatar fallbacks" role="list">
+          <Example label="Initials">
+            <Avatar name="Maya Levi" />
+          </Example>
+          <Example label="Icon">
+            <Avatar name="Maya Levi" fallback="icon" />
+          </Example>
+          <Example label="Hebrew">
+            <span lang="he">
+              <Avatar name="מאיה לוי" />
+            </span>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Provide a name for the initials fallback and an approved application-owned image URL when
+          available. Use decorative when adjacent text already identifies the person. For an
+          interactive profile action, compose Avatar inside Button.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/avatar/avatar-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/badge/badge-docs.tsx =====
+import { Badge } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function BadgeDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      title="Badge"
+      eyebrow="Atom"
+      description="A compact, non-interactive count or short metadata label."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection
+        title="Tones"
+        description="Neutral supports metadata; primary gives the same content additional emphasis."
+      >
+        <div className="component-docs__strip" role="list" aria-label="Badge tones">
+          <Example label="Neutral">
+            <Badge>3</Badge>
+          </Example>
+          <Example label="Primary">
+            <Badge tone="primary">3</Badge>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection
+        title="Counts and labels"
+        description="Show the actual value, including zero. The atom does not truncate or rewrite counts."
+      >
+        <div className="component-docs__strip" role="list" aria-label="Badge values">
+          <Example label="Zero">
+            <Badge>{0}</Badge>
+          </Example>
+          <Example label="Larger count">
+            <Badge>123</Badge>
+          </Example>
+          <Example label="Short label">
+            <Badge tone="primary">New</Badge>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Keep the badge text concise. Use the parent component to provide context for counts or
+          statuses.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/badge/badge-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/button/button-docs.tsx =====
+import { Button, type ButtonProps } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example } from '../shared/component-docs';
+
+export function ButtonDocumentation({
+  children,
+  api,
+  loading,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  loading: ReactNode;
+}) {
+  return (
+    <DocsPage
+      description="Actions with clear emphasis, predictable feedback, and stable layout."
+      eyebrow="Atom"
+      title="Button"
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+
+      <DocsSection description="Tone communicates the meaning of the action." title="Tones">
+        <div aria-label="Button tones" className="component-docs__strip" role="list">
+          {(['primary', 'secondary', 'neutral', 'danger'] as const).map((tone) => (
+            <Example key={tone} label={tone.charAt(0).toUpperCase() + tone.slice(1)}>
+              <Button tone={tone}>Continue</Button>
+            </Example>
+          ))}
+        </div>
+      </DocsSection>
+
+      <DocsSection
+        title="Variants"
+        description="Variant controls the visual emphasis independently of tone."
+      >
+        <div aria-label="Button variants" className="component-docs__strip" role="list">
+          {(['solid', 'outline', 'ghost'] as const).map((variant) => (
+            <Example key={variant} label={variant.charAt(0).toUpperCase() + variant.slice(1)}>
+              <Button variant={variant}>Continue</Button>
+            </Example>
+          ))}
+        </div>
+      </DocsSection>
+
+      <DocsSection
+        title="Loading"
+        description="Set busy while an asynchronous action is pending to retain the label and prevent repeated activation."
+      >
+        {loading}
+      </DocsSection>
+
+      <DocsSection
+        description="A compact scale for different densities while keeping the public API consistent."
+        title="Sizes"
+      >
+        <div aria-label="Button sizes" className="component-docs__strip" role="list">
+          {(
+            [
+              ['small', 'Small', '32px height'],
+              ['medium', 'Medium', '40px height'],
+              ['large', 'Large', '48px height'],
+            ] as const satisfies readonly (readonly [ButtonProps['size'], string, string])[]
+          ).map(([size, label, measurement]) => (
+            <Example detail={measurement} key={size} label={label}>
+              <Button size={size}>Continue</Button>
+            </Example>
+          ))}
+        </div>
+      </DocsSection>
+
+      <DocsSection title="Layout">
+        <div aria-label="Button layouts" className="component-docs__strip" role="list">
+          <Example label="Intrinsic width">
+            <div className="component-docs__full-width-preview">
+              <Button>Continue</Button>
+            </div>
+          </Example>
+          <Example label="Full width">
+            <div className="component-docs__full-width-preview">
+              <Button fullWidth>Continue</Button>
+            </div>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use Button for an action and an anchor for navigation. Choose a semantic tone and vary
+          emphasis through the variant.
+        </p>
+        <p>The default type is button; use submit for form submission.</p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/button/button-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/button/button.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { ButtonDocumentation } from './button-docs';
+import * as ButtonStories from './button.stories';
+
+<Meta of={ButtonStories} />
+
+<ButtonDocumentation
+  api={<ArgTypes of={ButtonStories.Default} exclude={['key']} />}
+  loading={<Canvas of={ButtonStories.Loading} layout="centered" sourceState="hidden" />}
+>
+  <div className="component-docs__workbench">
+    <Canvas
+      layout="centered"
+      meta={ButtonStories}
+      of={ButtonStories.Default}
+      sourceState="hidden"
+    />
+    <Controls of={ButtonStories.Default} />
+  </div>
+</ButtonDocumentation>
+===== END FILE: apps/storybook/src/button/button.mdx =====

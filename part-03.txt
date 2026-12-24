@@ -1,0 +1,812 @@
+MENORA UI | R2 TO R3 | PART 03/10
+
+Paths are relative to the project root. Replace or create each file with the exact content between its BEGIN FILE and END FILE markers. Do not copy the markers.
+
+===== BEGIN FILE: apps/storybook/src/button/button.stories.tsx =====
+import { Button, type ButtonProps } from '@menora-ui/components';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+import { defaultSummary } from '../story-control';
+
+const defaultArgs = {
+  busy: false,
+  disabled: false,
+  fullWidth: false,
+  size: 'medium',
+  tone: 'primary',
+  type: 'button',
+  variant: 'solid',
+} as const satisfies Partial<ButtonProps>;
+
+const meta = preview.meta({
+  args: {
+    ...defaultArgs,
+    children: 'Continue',
+    onClick: fn(),
+  },
+  argTypes: {
+    busy: {
+      control: 'boolean',
+      table: defaultSummary(defaultArgs.busy),
+      description: 'Blocks activation while preserving the accessible label and chosen style.',
+    },
+    children: { control: 'text', description: 'A concise, verb-led action label.' },
+    disabled: { control: 'boolean', table: defaultSummary(defaultArgs.disabled) },
+    fullWidth: { control: 'boolean', table: defaultSummary(defaultArgs.fullWidth) },
+    onClick: { control: false, description: 'Receives the native button click event.' },
+    size: {
+      control: 'select',
+      options: ['small', 'medium', 'large'],
+      table: defaultSummary(defaultArgs.size),
+    },
+    tone: {
+      control: 'select',
+      options: ['primary', 'secondary', 'neutral', 'danger'],
+      table: defaultSummary(defaultArgs.tone),
+    },
+    type: { control: false, table: defaultSummary(defaultArgs.type) },
+    variant: {
+      control: 'select',
+      options: ['solid', 'outline', 'ghost'],
+      table: defaultSummary(defaultArgs.variant),
+    },
+  },
+  component: Button,
+  parameters: {
+    controls: {
+      exclude: ['aria-label', 'className', 'id', 'onClick', 'type'],
+    },
+    layout: 'centered',
+  },
+  title: 'Atoms/Button',
+});
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Button',
+  render: (args: ButtonProps) => <Button {...args} />,
+});
+
+export const Loading = meta.story({
+  tags: ['!dev'],
+  args: { busy: true, children: 'Save policy' },
+});
+
+export const ClickInteraction = meta.story({
+  name: 'Click interaction',
+  tags: ['dev', '!autodocs'],
+  args: { onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button'));
+    await expect(args.onClick).toHaveBeenCalledOnce();
+  },
+});
+
+export const BusyInteraction = meta.story({
+  name: 'Busy interaction',
+  tags: ['dev', '!autodocs'],
+  args: { busy: true, onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Continue' });
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(button).toBeDisabled();
+    await userEvent.click(button);
+    await expect(args.onClick).not.toHaveBeenCalled();
+  },
+});
+===== END FILE: apps/storybook/src/button/button.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/card/card-docs.tsx =====
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+export function CardDocumentation({
+  children,
+  api,
+  examples,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  examples: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecules"
+      title="Card"
+      description="A content surface with explicit actions and optional media; never a clickable wrapper."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Composition examples">{examples}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Compose Checkbox or Radio for selection and Button for explicit actions; do not make the
+          whole card clickable. Horizontal cards stack in narrow containers.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/card/card-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/checkbox/checkbox-docs.tsx =====
+import { Checkbox } from '@menora-ui/components';
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection, Example, StateMatrix } from '../shared/component-docs';
+import { CheckboxGroupExample } from './checkbox-group-example';
+
+export function CheckboxDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      title="Checkbox"
+      eyebrow="Atom"
+      description="An independent choice that can be checked, unchecked, or mixed."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="States">
+        <StateMatrix
+          label="Checkbox states"
+          states={[
+            {
+              label: 'Unchecked',
+              preview: <Checkbox aria-label="Unchecked" />,
+            },
+            {
+              label: 'Checked',
+              preview: <Checkbox aria-label="Checked" defaultChecked />,
+            },
+            {
+              label: 'Mixed',
+              description: 'Some, but not all, related options are selected.',
+              preview: <Checkbox aria-label="Mixed" indeterminate />,
+            },
+            {
+              label: 'Error',
+              preview: <Checkbox aria-label="Error" error />,
+            },
+            {
+              label: 'Disabled',
+              preview: <Checkbox aria-label="Disabled" disabled />,
+            },
+            {
+              label: 'Disabled checked',
+              description: 'Preserves selection while unavailable.',
+              preview: <Checkbox aria-label="Disabled checked" disabled defaultChecked />,
+            },
+          ]}
+        />
+      </DocsSection>
+      <DocsSection title="Visible label">
+        <div className="component-docs__strip" role="list" aria-label="Label composition">
+          <Example label="Native label">
+            <span className="component-docs__choice-label" lang="he">
+              <Checkbox id="choice-doc-example" defaultChecked />
+              <label htmlFor="choice-doc-example">אישור התנאים</label>
+            </span>
+          </Example>
+        </div>
+      </DocsSection>
+      <DocsSection
+        title="Mixed selection example"
+        description="A caller-managed group composed of Checkbox atoms and native labels."
+      >
+        <CheckboxGroupExample />
+      </DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Use a native label with its htmlFor matching the Checkbox id. Group independent options
+          with fieldset and legend. The caller derives the indeterminate state for a select-all
+          checkbox.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/checkbox/checkbox-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/data-table/data-table-docs.tsx =====
+import type { ReactNode } from 'react';
+
+import { DocsPage, DocsSection } from '../shared/component-docs';
+
+export function DataTableDocumentation({ children, api }: { children: ReactNode; api: ReactNode }) {
+  return (
+    <DocsPage
+      eyebrow="Organism"
+      title="Data table"
+      description="Present structured records in an accessible native Material Table, with client-side or externally managed data."
+    >
+      <DocsSection title="Anatomy & composition">
+        <p>
+          DataTable composes the existing table primitives and molecules rather than introducing
+          another grid renderer. Use passive cell content for presentation and the toolbar for
+          explicit application actions. The table combines TableToolbar, Material Table,
+          TableCellContent, Loader or Skeleton, and Pagination.
+        </p>
+      </DocsSection>
+
+      {children}
+
+      <DocsSection title="Client mode">
+        <p>
+          Supply the full row collection. DataTable filters searchable values, sorts one column and
+          displays a page. Column IDs must be unique; use value for the primitive sort/search value
+          and renderCell for formatted presentation. The default state establishes an initial page,
+          page size, query or sort; do not change it to control an existing table.
+        </p>
+      </DocsSection>
+
+      <DocsSection title="Server mode">
+        <p>
+          Supply only the current page and the total number of matching rows. The application owns
+          requests, race handling, loading and error handling. Use controlled state to request the
+          appropriate page when the user changes sorting, search or page size. Pages are zero-based.
+          Server rows are not filtered, sorted or paginated a second time by DataTable.
+        </p>
+      </DocsSection>
+
+      <DocsSection title="Boundaries">
+        <p>
+          The standard table is suitable for paged records and does not implement grid editing,
+          virtualization, column customization or a separate keyboard grid model. Use server mode
+          when search, sort or pagination belongs to the backend. Selection uses stable row IDs;
+          provide getRowLabel and decide when selected rows should be cleared. The displayed policy
+          data is illustrative, not real customer information.
+        </p>
+      </DocsSection>
+
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/data-table/data-table-docs.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/data-table/data-table.stories.tsx =====
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  TableCellContent,
+  TableToolbar,
+  type DataTableColumn,
+  type DataTableProps,
+  type DataTableState,
+} from '@menora-ui/components';
+import { useState } from 'react';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+import { defaultSummary } from '../story-control';
+
+interface PolicyRow {
+  id: number;
+  policy: string;
+  holder: string;
+  product: string;
+  status: 'Active' | 'Pending';
+  premium: number;
+}
+
+// Fictional examples from the design handoff. These are not customer records.
+const rows: readonly PolicyRow[] = [
+  {
+    id: 1,
+    policy: 'MN-1042',
+    holder: 'Dana Cohen',
+    product: 'Car insurance',
+    status: 'Active',
+    premium: 240,
+  },
+  {
+    id: 2,
+    policy: 'MN-1043',
+    holder: 'Noam Levi',
+    product: 'Home insurance',
+    status: 'Pending',
+    premium: 180,
+  },
+  {
+    id: 3,
+    policy: 'MN-1044',
+    holder: 'Maya Shalev',
+    product: 'Health insurance',
+    status: 'Active',
+    premium: 320,
+  },
+  {
+    id: 4,
+    policy: 'MN-1045',
+    holder: 'Amir Barak',
+    product: 'Car insurance',
+    status: 'Active',
+    premium: 215,
+  },
+  {
+    id: 5,
+    policy: 'MN-1046',
+    holder: 'Yael Shahar',
+    product: 'Home insurance',
+    status: 'Pending',
+    premium: 195,
+  },
+  {
+    id: 6,
+    policy: 'MN-1047',
+    holder: 'Oren Tal',
+    product: 'Health insurance',
+    status: 'Active',
+    premium: 290,
+  },
+  {
+    id: 7,
+    policy: 'MN-1048',
+    holder: 'Lior Ben Ami',
+    product: 'Car insurance',
+    status: 'Active',
+    premium: 260,
+  },
+];
+
+const getRowId = (row: PolicyRow) => row.id;
+const getRowLabel = (row: PolicyRow) => row.holder;
+const columns: readonly DataTableColumn<PolicyRow>[] = [
+  {
+    id: 'policy',
+    header: 'Policy',
+    value: (row) => row.policy,
+    sortable: true,
+    searchable: true,
+    width: 120,
+    renderCell: (row) => (
+      <TableCellContent>
+        <bdi>{row.policy}</bdi>
+      </TableCellContent>
+    ),
+  },
+  {
+    id: 'holder',
+    header: 'Policyholder',
+    value: (row) => row.holder,
+    sortable: true,
+    searchable: true,
+    minWidth: 180,
+    renderCell: (row) => (
+      <TableCellContent leading={<Avatar name={row.holder} size="small" decorative />}>
+        {row.holder}
+      </TableCellContent>
+    ),
+  },
+  {
+    id: 'product',
+    header: 'Product',
+    value: (row) => row.product,
+    sortable: true,
+    searchable: true,
+    minWidth: 160,
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    value: (row) => row.status,
+    sortable: true,
+    searchable: true,
+    width: 112,
+    renderCell: (row) => (
+      <TableCellContent>
+        <Badge tone={row.status === 'Active' ? 'primary' : 'neutral'}>{row.status}</Badge>
+      </TableCellContent>
+    ),
+  },
+  {
+    id: 'premium',
+    header: 'Monthly (₪)',
+    value: (row) => row.premium,
+    sortable: true,
+    searchable: false,
+    width: 128,
+    numeric: true,
+    renderCell: (row) => (
+      <TableCellContent numeric>
+        <bdi>₪{row.premium}</bdi>
+      </TableCellContent>
+    ),
+  },
+];
+
+const initialState = { page: 0, pageSize: 5, query: '' } satisfies DataTableState;
+const defaults = {
+  label: 'Policies',
+  rows,
+  columns,
+  getRowId,
+  defaultState: initialState,
+  rowsPerPageOptions: [5, 10, 25],
+  density: 'standard',
+  loading: false,
+  emptyLabel: 'No matching policies',
+  loadingLabel: 'Loading policies…',
+} satisfies DataTableProps<PolicyRow>;
+
+const playgroundControls = ['label', 'density', 'loading', 'emptyLabel', 'loadingLabel'];
+
+// Specialize the generic component with the example domain, retaining real public props.
+const meta = preview.meta({
+  title: 'Organisms/Data table',
+  component: DataTable<PolicyRow>,
+  subcomponents: { TableToolbar, TableCellContent },
+  parameters: {
+    layout: 'padded',
+    controls: { include: playgroundControls },
+    docs: {
+      description: {
+        component:
+          'A generic semantic Material Table with explicit client or server data ownership.',
+      },
+    },
+  },
+  args: { ...defaults, onStateChange: fn() },
+  argTypes: {
+    label: { control: 'text' },
+    density: {
+      control: 'inline-radio',
+      options: ['standard', 'compact'],
+      table: defaultSummary('standard'),
+    },
+    loading: { control: 'boolean', table: defaultSummary(false) },
+    emptyLabel: { control: 'text', table: defaultSummary('No matching records') },
+    loadingLabel: { control: 'text', table: defaultSummary('Loading records') },
+    rows: {
+      control: false,
+      description: 'All rows in client mode, current page in server mode.',
+      table: { type: { summary: 'readonly Row[]' } },
+    },
+    columns: {
+      control: false,
+      description: 'Column definitions with unique IDs and value/render accessors.',
+      table: { type: { summary: 'readonly DataTableColumn<Row>[]' } },
+    },
+    mode: {
+      control: false,
+      description: 'Client-side processing or application-managed pages.',
+      table: { ...defaultSummary('client'), type: { summary: 'client | server' } },
+    },
+    totalCount: {
+      control: false,
+      description: 'Total matching row count; required in server mode.',
+      table: { type: { summary: 'number' } },
+    },
+    getRowId: {
+      control: false,
+      description: 'Stable unique identifier for a row.',
+      table: { type: { summary: '(row: Row) => string | number' } },
+    },
+    defaultState: {
+      control: false,
+      description: 'Initial client state; zero-based page, page size, query and optional sort.',
+      table: { type: { summary: 'Partial<DataTableState>' } },
+    },
+    state: {
+      control: false,
+      description: 'Controlled state; required in server mode.',
+      table: { type: { summary: 'DataTableState' } },
+    },
+    onStateChange: {
+      control: false,
+      description: 'Receives the next table state; required in server mode.',
+      table: { category: 'Events', type: { summary: '(state: DataTableState) => void' } },
+    },
+    selection: {
+      control: false,
+      description: 'Controlled row IDs, callback and optional row-label accessor.',
+      table: { category: 'Composition', type: { summary: 'DataTableSelection<Row>' } },
+    },
+    toolbar: {
+      control: false,
+      description: 'Optional search label and action content.',
+      table: { category: 'Composition', type: { summary: 'DataTableToolbarOptions' } },
+    },
+    rowsPerPageOptions: {
+      control: false,
+      table: { ...defaultSummary('[5, 10, 25]'), type: { summary: 'readonly number[]' } },
+    },
+    className: { control: false },
+  },
+  render: (args: DataTableProps<PolicyRow>) => <DataTable {...args} />,
+});
+
+const clientExample = `import {
+  DataTable,
+  TableCellContent,
+  type DataTableColumn,
+} from '@menora-ui/components';
+
+interface Policy {
+  id: number;
+  holder: string;
+  premium: number;
+}
+
+const columns: readonly DataTableColumn<Policy>[] = [
+  {
+    id: 'holder',
+    header: 'Policyholder',
+    value: (row) => row.holder,
+    sortable: true,
+    searchable: true,
+    minWidth: 180,
+  },
+  {
+    id: 'premium',
+    header: 'Monthly (₪)',
+    value: (row) => row.premium,
+    sortable: true,
+    numeric: true,
+    width: 128,
+    renderCell: (row) => (
+      <TableCellContent numeric>
+        <bdi>₪{row.premium}</bdi>
+      </TableCellContent>
+    ),
+  },
+];
+
+// Pass all rows in client mode.
+<DataTable
+  label="Policies"
+  rows={policies}
+  columns={columns}
+  getRowId={(row) => row.id}
+  toolbar={{ searchLabel: 'Search policies' }}
+  defaultState={{ pageSize: 5 }}
+/>;`;
+
+const serverExample = `import { DataTable, type DataTableState } from '@menora-ui/components';
+import { useState } from 'react';
+
+const [state, setState] = useState<DataTableState>({
+  page: 0,
+  pageSize: 5,
+  query: '',
+});
+
+// Application-owned data source reads the state and
+// returns the current page and total matching count.
+<DataTable
+  mode="server"
+  label="Policies"
+  columns={columns}
+  rows={pageRows}
+  totalCount={totalMatchingRows}
+  getRowId={(row) => row.id}
+  state={state}
+  onStateChange={setState}
+  loading={isFetching}
+  toolbar={{ searchLabel: 'Search all policies' }}
+/>;`;
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Data table',
+  parameters: { docs: { source: { code: clientExample } } },
+});
+
+function PoliciesWithToolbar() {
+  const [activeOnly, setActiveOnly] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<readonly (string | number)[]>([]);
+  return (
+    <DataTable
+      {...defaults}
+      label="Searchable policies"
+      rows={activeOnly ? rows.filter((row) => row.status === 'Active') : rows}
+      toolbar={{
+        label: 'Policies toolbar',
+        searchLabel: 'Search policies',
+        searchPlaceholder: 'Find a policy',
+        actions: (
+          <Button
+            variant={activeOnly ? 'solid' : 'outline'}
+            size="small"
+            aria-pressed={activeOnly}
+            onClick={() => setActiveOnly((value) => !value)}
+          >
+            Active only
+          </Button>
+        ),
+      }}
+      selection={{ selectedIds, onSelectionChange: setSelectedIds, getRowLabel }}
+    />
+  );
+}
+
+export const WithSearchAndSelection = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => <PoliciesWithToolbar />,
+});
+
+export const Compact = meta.story({ tags: ['!dev'], args: { density: 'compact' } });
+export const Empty = meta.story({ tags: ['!dev'], args: { label: 'Empty policies', rows: [] } });
+export const InitialLoading = meta.story({
+  tags: ['!dev'],
+  args: { label: 'Loading policies', loading: true, rows: [] },
+});
+export const Refreshing = meta.story({
+  tags: ['!dev'],
+  args: { label: 'Refreshing policies', loading: true, loadingLabel: 'Refreshing policies' },
+});
+export const Narrow = meta.story({
+  tags: ['!dev'],
+  args: { label: 'Narrow policies' },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <div style={{ maxInlineSize: 360, minInlineSize: 0 }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+
+// The application owns the server page. This deterministic in-memory fixture
+// illustrates the request/response boundary without making a real network request.
+function getIllustrativeServerPage(state: DataTableState) {
+  const matchingRows = rows.filter((row) =>
+    [row.policy, row.holder, row.product, row.status].some((value) =>
+      value.toLowerCase().includes(state.query.trim().toLowerCase()),
+    ),
+  );
+  const sortedColumn = columns.find((column) => column.id === state.sort?.columnId);
+  const readValue = sortedColumn?.value;
+  if (readValue && state.sort) {
+    const direction = state.sort.direction === 'asc' ? 1 : -1;
+    matchingRows.sort((a, b) => {
+      const first = readValue(a);
+      const second = readValue(b);
+      return (
+        direction *
+        (typeof first === 'number' && typeof second === 'number'
+          ? first - second
+          : String(first ?? '').localeCompare(String(second ?? '')))
+      );
+    });
+  }
+  const offset = state.page * state.pageSize;
+  return {
+    rows: matchingRows.slice(offset, offset + state.pageSize),
+    totalCount: matchingRows.length,
+  };
+}
+
+function ServerTable() {
+  const [state, setState] = useState<DataTableState>(initialState);
+  const page = getIllustrativeServerPage(state);
+  return (
+    <DataTable
+      {...page}
+      columns={columns}
+      getRowId={getRowId}
+      rowsPerPageOptions={[5, 10, 25]}
+      label="Externally paged policies"
+      emptyLabel={defaults.emptyLabel}
+      mode="server"
+      state={state}
+      onStateChange={setState}
+      toolbar={{ label: 'Server policies toolbar', searchLabel: 'Search all policies' }}
+    />
+  );
+}
+
+export const ServerMode = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true }, docs: { source: { code: serverExample } } },
+  render: () => <ServerTable />,
+});
+
+export const SortAndPageInteraction = meta.story({
+  name: 'Sort and paginate',
+  tags: ['dev', '!autodocs'],
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole('table', { name: 'Policies' });
+    await expect(canvas.queryByRole('grid')).not.toBeInTheDocument();
+    await expect(canvas.getByText('1–5 of 7')).toBeVisible();
+    const header = within(table).getByRole('columnheader', { name: 'Monthly (₪)' });
+    const sort = within(header).getByRole('button');
+    sort.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(header).toHaveAttribute('aria-sort', 'ascending');
+    await expect(args.onStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sort: { columnId: 'premium', direction: 'asc' },
+        page: 0,
+      }),
+    );
+    const dataRows = within(table).getAllByRole('row').slice(1);
+    if (!dataRows[0]) throw new Error('Expected policy rows');
+    await expect(within(dataRows[0]).getByRole('cell', { name: 'Noam Levi' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go to next page' }));
+    await expect(await canvas.findByText('6–7 of 7')).toBeVisible();
+    await expect(await canvas.findByRole('cell', { name: 'Oren Tal' })).toBeVisible();
+    await expect(canvas.queryByRole('cell', { name: 'Noam Levi' })).not.toBeInTheDocument();
+  },
+});
+
+export const SearchAndSelectionInteraction = meta.story({
+  name: 'Search and select rows',
+  tags: ['dev', '!autodocs'],
+  parameters: { controls: { disable: true } },
+  render: () => <PoliciesWithToolbar />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search policies' }), 'Dana');
+    const row = canvas.getByRole('row', { name: /Dana Cohen/ });
+    await expect(row).toBeVisible();
+    await expect(canvas.queryByRole('cell', { name: 'Noam Levi' })).not.toBeInTheDocument();
+    const checkbox = within(row).getByRole('checkbox', { name: 'Select row Dana Cohen' });
+    await userEvent.click(checkbox);
+    await expect(checkbox).toBeChecked();
+    await expect(canvas.getByText('1 selected')).toBeVisible();
+    await userEvent.click(within(row).getByRole('cell', { name: 'Dana Cohen' }));
+    await expect(checkbox).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
+    await expect(canvas.getByRole('cell', { name: 'Noam Levi' })).toBeVisible();
+    const activeOnly = canvas.getByRole('button', { name: 'Active only' });
+    await userEvent.click(activeOnly);
+    await expect(activeOnly).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.queryByRole('cell', { name: 'Noam Levi' })).not.toBeInTheDocument();
+    await expect(canvas.getByText('1 selected')).toBeVisible();
+  },
+});
+
+export const ServerPaginationInteraction = meta.story({
+  name: 'Use supplied server pages',
+  tags: ['dev', '!autodocs'],
+  parameters: { controls: { disable: true } },
+  render: () => <ServerTable />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('1–5 of 7')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go to next page' }));
+    await expect(canvas.getByText('6–7 of 7')).toBeVisible();
+    await expect(canvas.getByRole('cell', { name: 'Lior Ben Ami' })).toBeVisible();
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search all policies' }), 'Dana');
+    await expect(canvas.getByText('1–1 of 1')).toBeVisible();
+    await expect(canvas.getByRole('cell', { name: 'Dana Cohen' })).toBeVisible();
+  },
+});
+===== END FILE: apps/storybook/src/data-table/data-table.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/dialog/dialog-docs.tsx =====
+import type { ReactNode } from 'react';
+import { DocsPage, DocsSection } from '../shared/component-docs';
+export function DialogDocumentation({
+  children,
+  api,
+  examples,
+}: {
+  children: ReactNode;
+  api: ReactNode;
+  examples: ReactNode;
+}) {
+  return (
+    <DocsPage
+      eyebrow="Molecules"
+      title="Dialog"
+      description="A modal confirmation or focused task composed with Menora controls."
+    >
+      <DocsSection title="Playground">{children}</DocsSection>
+      <DocsSection title="Composition examples">{examples}</DocsSection>
+      <DocsSection title="Usage">
+        <p>
+          Control open and onOpenChange in the calling component. Compose explicit footer actions
+          and use initialFocusRef when a particular action should receive focus first.
+        </p>
+      </DocsSection>
+      <DocsSection title="API">{api}</DocsSection>
+    </DocsPage>
+  );
+}
+===== END FILE: apps/storybook/src/dialog/dialog-docs.tsx =====
