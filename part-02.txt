@@ -1,0 +1,327 @@
+MENORA UI | R1 MISSING FILES TO R3 | PART 02/04
+
+Paths are relative to the project root. Replace or create each file with the exact content between the markers.
+
+===== BEGIN FILE: apps/storybook/src/disclosure/disclosure.stories.tsx =====
+import { Disclosure, type DisclosureProps } from '@menora-ui/components';
+import { expect, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Molecules/Disclosure',
+  component: Disclosure,
+  args: {
+    title: 'Payment details',
+    children: <p>Payment history is available for this account.</p>,
+    defaultOpen: false,
+    disabled: false,
+    headingLevel: 3,
+  },
+  argTypes: {
+    title: { control: 'text' },
+    description: { control: 'text' },
+    disabled: { control: 'boolean' },
+    defaultOpen: { control: 'boolean' },
+    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
+    children: { control: false },
+    open: { control: false },
+    icon: { control: false },
+  },
+  parameters: { layout: 'padded' },
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Disclosure',
+  render: (args: DisclosureProps) => <Disclosure {...args} />,
+});
+
+export const ToggleInteraction = meta.story({
+  name: 'Toggle interaction',
+  tags: ['dev', '!autodocs'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: 'Payment details' });
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText('Payment history is available for this account.')).toBeVisible();
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  },
+});
+===== END FILE: apps/storybook/src/disclosure/disclosure.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/drawer/drawer.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { IsolatedStory } from '../shared/isolated-story';
+import { DrawerDocumentation } from './drawer-docs';
+import * as Stories from './drawer.stories';
+
+<Meta of={Stories} />
+
+<DrawerDocumentation
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+  examples={
+    <>
+      <IsolatedStory of={Stories.StartSmall} height={400} />
+      <IsolatedStory of={Stories.EndMedium} height={400} />
+    </>
+  }
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</DrawerDocumentation>
+===== END FILE: apps/storybook/src/drawer/drawer.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/header/header.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { IsolatedStory } from '../shared/isolated-story';
+import { HeaderDocumentation } from './header-docs';
+import * as Stories from './header.stories';
+
+<Meta of={Stories} />
+
+<HeaderDocumentation
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+  examples={
+    <>
+      <h3>Navigation</h3>
+      <Canvas meta={Stories} of={Stories.WithNavigation} sourceState="hidden" />
+      <IsolatedStory of={Stories.CompactMobile} height={340} />
+      <h3>Responsive narrow layout</h3>
+      <Canvas meta={Stories} of={Stories.Narrow} sourceState="hidden" />
+    </>
+  }
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</HeaderDocumentation>
+===== END FILE: apps/storybook/src/header/header.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/input/input.stories.tsx =====
+import { Input, type InputProps } from '@menora-ui/components';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+import { defaultSummary } from '../story-control';
+
+// The playground starts at the public control defaults. Reuse them for the docs
+// because docgen cannot resolve bundled default expressions to literal values.
+const defaultArgs = {
+  disabled: false,
+  error: false,
+  fullWidth: false,
+  readOnly: false,
+  required: false,
+  size: 'medium',
+  type: 'text',
+} as const satisfies Partial<InputProps>;
+
+const meta = preview.meta({
+  args: {
+    ...defaultArgs,
+    'aria-label': 'Account number',
+    onChange: fn(),
+    placeholder: 'Enter account number',
+  },
+  argTypes: {
+    'aria-label': {
+      control: 'text',
+      description: 'Accessible name when no external label is present.',
+    },
+    disabled: { control: 'boolean', table: defaultSummary(defaultArgs.disabled) },
+    error: {
+      control: 'boolean',
+      description: 'Indicates invalid input; the caller owns validation and error messaging.',
+      table: defaultSummary(defaultArgs.error),
+    },
+    fullWidth: { control: 'boolean', table: defaultSummary(defaultArgs.fullWidth) },
+    placeholder: { control: 'text' },
+    readOnly: { control: 'boolean', table: defaultSummary(defaultArgs.readOnly) },
+    required: { control: 'boolean', table: defaultSummary(defaultArgs.required) },
+    size: {
+      control: 'select',
+      options: ['small', 'medium', 'large'],
+      table: defaultSummary(defaultArgs.size),
+    },
+    type: {
+      control: 'select',
+      options: ['text', 'email', 'password', 'search', 'tel', 'url'],
+      table: defaultSummary(defaultArgs.type),
+    },
+    dir: { control: false, description: 'Inherits the Storybook toolbar direction.' },
+    inputDir: {
+      control: false,
+      description: 'Direction of the native input content, independent of its surrounding field.',
+    },
+    leading: { control: false, description: 'Passive prefix or decorative icon.' },
+    trailing: {
+      control: false,
+      description: 'Suffix or caller-owned action; disable independently when needed.',
+    },
+    onChange: { control: false, description: 'Receives the native input change event.' },
+    onBlur: { control: false },
+    onFocus: { control: false },
+    value: {
+      control: false,
+      description: 'Controlled string value; requires onChange or readOnly.',
+    },
+    defaultValue: { control: false, description: 'Initial uncontrolled string value.' },
+  },
+  component: Input,
+  parameters: {
+    layout: 'centered',
+  },
+  title: 'Atoms/Input',
+});
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Input',
+  render: (args: InputProps) => <Input {...args} />,
+});
+
+// Test stories are intentionally separate from the documentation playground.
+export const KeyboardInteraction = meta.story({
+  name: 'Keyboard and typing',
+  tags: ['dev', '!autodocs'],
+  args: { onChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const input = within(canvasElement).getByRole('textbox', { name: 'Account number' });
+    await userEvent.tab();
+    await expect(input).toHaveFocus();
+    await userEvent.type(input, '123');
+    await expect(input).toHaveValue('123');
+    await expect(args.onChange).toHaveBeenCalled();
+    await userEvent.tab();
+    await expect(input).not.toHaveFocus();
+  },
+});
+
+export const ReadOnlyInteraction = meta.story({
+  name: 'Read-only interaction',
+  tags: ['dev', '!autodocs'],
+  args: { readOnly: true, value: '123456', onChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const input = within(canvasElement).getByRole('textbox', { name: 'Account number' });
+    await userEvent.click(input);
+    await expect(input).toHaveFocus();
+    await userEvent.type(input, '9');
+    await expect(input).toHaveValue('123456');
+    await expect(args.onChange).not.toHaveBeenCalled();
+  },
+});
+===== END FILE: apps/storybook/src/input/input.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/list-item/list-item.stories.tsx =====
+import { ListItem, List, type ListItemProps } from '@menora-ui/components';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Atoms/ListItem',
+  component: ListItem,
+  args: { label: 'Payment received', description: 'Your account has been updated' },
+  argTypes: {
+    label: { control: 'text' },
+    description: { control: 'text' },
+    icon: { control: false },
+    trailing: { control: false },
+  },
+  parameters: { layout: 'padded' },
+  render: (args: ListItemProps) => (
+    <List>
+      <ListItem {...args} />
+    </List>
+  ),
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'ListItem',
+});
+===== END FILE: apps/storybook/src/list-item/list-item.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/loader/loader.stories.tsx =====
+import { Loader, type LoaderProps } from '@menora-ui/components';
+import { expect, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+import { defaultSummary } from '../story-control';
+import { LoaderRegionExample } from './loader-docs';
+
+const meta = preview.meta({
+  title: 'Atoms/Loader',
+  component: Loader,
+  parameters: { layout: 'centered' },
+  args: { label: 'Loading', size: 32, color: 'primary', variant: 'indeterminate', value: 0 },
+  argTypes: {
+    label: { control: 'text', table: defaultSummary('Loading') },
+    size: { control: 'number', table: defaultSummary(32) },
+    color: {
+      control: 'inline-radio',
+      options: ['primary', 'inherit'],
+      table: defaultSummary('primary'),
+    },
+    variant: {
+      control: 'inline-radio',
+      options: ['indeterminate', 'determinate'],
+      table: defaultSummary('indeterminate'),
+    },
+    value: {
+      control: { type: 'range', min: 0, max: 100, step: 1 },
+      if: { arg: 'variant', eq: 'determinate' },
+      table: defaultSummary(0),
+    },
+    thickness: { control: 'number' },
+    className: { control: false },
+  },
+});
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Loader',
+  render: (args: LoaderProps) => <Loader {...args} />,
+});
+
+export const Determinate = meta.story({
+  tags: ['dev', '!autodocs'],
+  args: { variant: 'determinate', value: 60, label: 'Uploading document' },
+  play: async ({ canvasElement }) => {
+    const loader = within(canvasElement).getByRole('progressbar', { name: 'Uploading document' });
+    await expect(loader).toHaveAttribute('aria-valuenow', '60');
+  },
+});
+
+export const InRegion = meta.story({
+  tags: ['dev', '!autodocs'],
+  parameters: { controls: { disable: true } },
+  render: () => <LoaderRegionExample />,
+  play: async ({ canvasElement }) => {
+    const region = within(canvasElement).getByRole('region', { name: 'Policies' });
+    await expect(region).toHaveAttribute('aria-busy', 'true');
+    const loader = within(region).getByRole('progressbar', { name: 'Loading policies' });
+    await expect(loader).not.toHaveAttribute('aria-valuenow');
+  },
+});
+===== END FILE: apps/storybook/src/loader/loader.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/menu/menu.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { IsolatedStory } from '../shared/isolated-story';
+import { MenuDocumentation } from './menu-docs';
+import * as Stories from './menu.stories';
+
+<Meta of={Stories} />
+
+<MenuDocumentation
+  expanded={<IsolatedStory of={Stories.WithTrigger} height={360} />}
+  api={<ArgTypes of={Stories.Default} exclude={['key', 'ref']} />}
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</MenuDocumentation>
+===== END FILE: apps/storybook/src/menu/menu.mdx =====

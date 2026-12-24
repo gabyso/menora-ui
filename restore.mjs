@@ -9,123 +9,63 @@ import { fileURLToPath } from 'node:url';
 // Envelope text and final newline outside the file sections are not hashed.
 const expectedFiles = {
   "part-01.txt": {
-    ".github/copilot-instructions.md": "638aa4490caef0a800a00edfe448a3c796f9ed60e1d9ec1e95d99ca745adf9bb",
-    "AGENTS.md": "0eb756c3495b0f1363d9eb9378ac93b511c495ca15754eeed8ca049594d4aeab",
-    "apps/storybook/.storybook/direction-docs-container.tsx": "52b8d07657f939264db388d920daf2117f205eb0ec16546dcf5970da39dd9ce8",
-    "apps/storybook/.storybook/main.ts": "534cfcf0c98dc669780bc662077744cffea874c4caf71253e4a85bfe3dbdd6cf",
-    "apps/storybook/.storybook/preview.tsx": "9ab44c6966330180e65f5ac3f6ecd6bcf462485f321de71060af3c907cba3f53",
-    "apps/storybook/.storybook/storybook.css": "f9b65e3f82ef224045612561b317c9e7ff18a1a1fd31eaad8eda0c251bbc46b0"
+    "apps/storybook/src/accordion/accordion.stories.tsx": "df97aae3839c32c1a4c6a060cf79bb6ed7fa408ae960be4b98db898b4d75b4dc",
+    "apps/storybook/src/autocomplete/autocomplete.mdx": "dcce215e9ec7c8f42da8539ca7a6cc9b7c911d27762af770a99af520c7b41fa6",
+    "apps/storybook/src/autocomplete/autocomplete.stories.tsx": "9262497adf049e3d6da8939dbe3d0cf6f0820eb9dbf632a88daa264ee0146dd5",
+    "apps/storybook/src/card/card.mdx": "978a85b4c33cca07a7a1c26d78ac1be2227f916bbe6ccd2d67aec3917467b888",
+    "apps/storybook/src/card/card.stories.tsx": "171a0b82cb04501215cfb55d906550bdf005cd5769d4efd53dc73717d7dc54f5",
+    "apps/storybook/src/data-table/data-table.mdx": "8a62105954059df17716a7acf9107ab98762c2b87f85f8e5b374fb752aebf5a1",
+    "apps/storybook/src/dialog/dialog.mdx": "c12772a77d0975b76cb6839d7081838608268d8fc6e785eac1a6dce0ef3f31f4"
   },
   "part-02.txt": {
-    "apps/storybook/src/accordion/accordion-docs.tsx": "f7b310f3de0cb77f67684e53e113b38ad25d10532b8a424c1591dc08f79111f8",
-    "apps/storybook/src/autocomplete/autocomplete-docs.tsx": "66c9f7a6e28b35d108ef8a602d17f2fd90f15ef58abc887629f82030d3059e64",
-    "apps/storybook/src/avatar/avatar-docs.tsx": "acb3d269ed11a07beca456d76de0724f7c3bf7071d78f996d9db6eb2e08a13f1",
-    "apps/storybook/src/badge/badge-docs.tsx": "e27297d3b9174ce61a91725ccca33e8485d335b4f15b826c5e9d16e266170809",
-    "apps/storybook/src/button/button-docs.tsx": "3745f6aaf8230c0b5b0c26e94655905a0b701255de40cda6d8f9c0cc6586df99",
-    "apps/storybook/src/button/button.mdx": "34779ffc6a43a5b9ae39e5f6133563fb90234097e16ed1afcbda320749717cf7"
+    "apps/storybook/src/disclosure/disclosure.stories.tsx": "dbd3c6c3f00405f457c7e978c65a8873e4060e94aaae15b3384ddb739a14108d",
+    "apps/storybook/src/drawer/drawer.mdx": "5eadebbc967fbaeb347f55d81101b0da9da2f82922c8bf257510a991fc38f39d",
+    "apps/storybook/src/header/header.mdx": "4a7559f976d87d2f8b8d07d9986197decab52dc88ef1a7233ab0ef154bcec170",
+    "apps/storybook/src/input/input.stories.tsx": "e9daee4acefd03a65a2bc2e1bc61983ef10ddc5631534276e4a3f55a9ddd15c0",
+    "apps/storybook/src/list-item/list-item.stories.tsx": "17a2611363d334ada5e6bea72163478114d96e857fc96010086a066ed3dd40f5",
+    "apps/storybook/src/loader/loader.stories.tsx": "e142c8bc27ce20d80a5b886b96c5d12c95c151d4f09960bfccd341a646907743",
+    "apps/storybook/src/menu/menu.mdx": "757074899db898ea343370d16b1ba43f496fb048224f51f38cf686318c5220f9"
   },
   "part-03.txt": {
-    "apps/storybook/src/button/button.stories.tsx": "4a4e12a884df0bbf74433586e713aeb7cddff420a955766d0ae03a84ce3fbe59",
-    "apps/storybook/src/card/card-docs.tsx": "c9e661a570a0133e8a11ac7424afe8323044a7de812a0eae3d6d0326e1e126d5",
-    "apps/storybook/src/checkbox/checkbox-docs.tsx": "5363ab631954da0af5f80825c594eed689fd220e19ed5729eac8c1ce721e1c69",
-    "apps/storybook/src/data-table/data-table-docs.tsx": "9a9043aaac4575d986d5dc3f5959cb513cf134c0b595b92768d1bd11338a5031",
-    "apps/storybook/src/data-table/data-table.stories.tsx": "7843de3081cf4a312c1e04ed67d3b23daa210bbfd84673960225cf90539abefc",
-    "apps/storybook/src/dialog/dialog-docs.tsx": "e9af15492967a75e3c77d42d7313e3b44bafa8a9df320e9a107262cc82e291ec"
+    "apps/storybook/src/menu/menu.stories.tsx": "8423b420569b65f0525d5f615fa4748bea563a32183dbdc6a9d585a8792ef62e",
+    "apps/storybook/src/nav-item/nav-item.stories.tsx": "db6fc295de2dde4239492572a7bd2e48de62f2b41136503504988542f4b4177b",
+    "apps/storybook/src/select/select.mdx": "256c9ba908c3f119224f0834134a918e58599f385a19589de4ee0ddd74c53d48",
+    "apps/storybook/src/select/select.stories.tsx": "d75fba692dd7be1f3dc46b7931d9eebc7b1152eb2955d87883eb232ce48a93c3",
+    "apps/storybook/src/shared/isolated-story.tsx": "20446d6643727a8d1435df44a2479c1486bc51a2ce0b61b072229de225882f65",
+    "apps/storybook/src/sidebar/sidebar.mdx": "edc6fb8c7054ad612504a881e14686a2fe773825a067898e92bc82094bb3e4e4",
+    "apps/storybook/src/sidebar/sidebar.stories.tsx": "fc775c30b6ba1317c09e9144b0d4c7da94341cd89a198765c5309f0823e9175e"
   },
   "part-04.txt": {
-    "apps/storybook/src/dialog/dialog.stories.tsx": "272a21737bd40862147154f2693f954dce2c91d78aca76461abdfe110ef08ad1",
-    "apps/storybook/src/disclosure/disclosure-docs.tsx": "befec56f68207a9a75752bccbac68d03135fe6eaf75eebc07d1ffeab10f620f7",
-    "apps/storybook/src/drawer/drawer-docs.tsx": "1679390a00f0f3db8f7753b1087b26343e84d0b82d4dd85696ff527605e25d09",
-    "apps/storybook/src/drawer/drawer.stories.tsx": "6ee4957567670b8fff65886f66101ab91562d4cdbdff0a9ead7b56ee7658b917",
-    "apps/storybook/src/getting-started/getting-started.mdx": "c474bb843feb1b3c3632abf8dfb25e9c2accddb0c0b00d8a845d22438f70c290",
-    "apps/storybook/src/header/header-docs.tsx": "e729ac4256d28f50350d88b36350d02348aa8fb10220fee3f40d8139ec302fd5"
-  },
-  "part-05.txt": {
-    "apps/storybook/src/header/header.stories.tsx": "4232de5ec3ad93e224c15a29161b4659976c7ab4c63b100a484fd398401f3b31",
-    "apps/storybook/src/icon-button/icon-button-docs.tsx": "264b51ad723b1555c3bacdc8996f6b67f27e091042df7adecd32300c6adaf8bc",
-    "apps/storybook/src/illustration/illustration-docs.tsx": "4570784e7a9e5926b8f2afc6b80166878453d91f2b32687b14cf09a274aaff41",
-    "apps/storybook/src/illustration/illustration.stories.tsx": "5c0da28eecfda5bb937c73d7fd3465018117af26eeab904117150d808082fb52",
-    "apps/storybook/src/input/input-docs.tsx": "507811d5472b9fb9423c87346701a44695bd04e77d6eb4edd99926c0aba12f0c",
-    "apps/storybook/src/list-item/list-item-docs.tsx": "bebdf28af875e3ce7aab0fa2f19c4d6c0c5386ef774d1c4747b49ab74418b145"
-  },
-  "part-06.txt": {
-    "apps/storybook/src/list/list-docs.tsx": "f162c13c062887aea93a717846f3745fdcb8517c2b651b86ebed0cb8b71fa4e7",
-    "apps/storybook/src/loader/loader-docs.tsx": "3a9bb42f061c27d73167cf1977aaabfa629de523e1f46670e3a9f8ca0b8391dc",
-    "apps/storybook/src/logo/logo-docs.tsx": "658027a341c0e74aa03b446e235ba29d78ce40783d8b760cc2d52a9115b28609",
-    "apps/storybook/src/logo/logo.stories.tsx": "e91b3a8f482da7002f7f5c28cb58afe73204d15c79223da9e3f26e568e0cea64",
-    "apps/storybook/src/menu/menu-docs.tsx": "6a2cbb7958d52bb4aa34eed97ecfe85a5262530b779cccc0ecee0c7e74bb9e08",
-    "apps/storybook/src/nav-item/nav-item-docs.tsx": "045e8ba6dac4f652cb0bc9c04232a9ed9ef4dddf622958203b91082381416c0c"
-  },
-  "part-07.txt": {
-    "apps/storybook/src/nested-list/nested-list-docs.tsx": "5bd6bea98374ad8ffd61eb8eb7692d096f0361689fea75d0bbe858aa4cc9b08d",
-    "apps/storybook/src/pagination/pagination.mdx": "0256184a1f6c3896b4923dc0bf69775155d7b020c2297a137981b441cabef901",
-    "apps/storybook/src/pagination/pagination.stories.tsx": "605069aec7eaeb8accdc7b5e96e4b474d9aeeb807b8fe14369202aa76aa31f9c",
-    "apps/storybook/src/radio-group/radio-group-docs.tsx": "4a0b53f4ed343deeb9e8df6b799b8142433231231eadc85657fa4fb3a70cbd52",
-    "apps/storybook/src/radio/radio-docs.tsx": "c16ea24f4da8cd39591b31960df72a616744eb0d11636a17ea61180f4b089bab",
-    "apps/storybook/src/search-field/search-field-docs.tsx": "5a673193460168ba5218a9c18771ea9246f483b5c73ef6842f7782061fd5d627"
-  },
-  "part-08.txt": {
-    "apps/storybook/src/select/select-docs.tsx": "089767c2acdb0c2dbbb5564bcd0c1ad8e211f2033223c70eb811a17929bffaf9",
-    "apps/storybook/src/shared/component-docs.tsx": "8d8b121a067132c697d33a597e90674f628ea573c6bc739b782bfe0cd40c6478",
-    "apps/storybook/src/sidebar/sidebar-docs.tsx": "63222e0e40934198254ded33650ad494ef59553f3046406d9e0cd504deaeed79",
-    "apps/storybook/src/skeleton/skeleton-docs.tsx": "562dc57d5d72af8db1c11105c34afcc8cb402bf5b57de29de2aeef0edd89fe27",
-    "apps/storybook/src/switch/switch-docs.tsx": "6ccd98ed7e5c7caf35d29322d832f114f877dd06932e858796de1a6eb371e1ec",
-    "apps/storybook/src/tab/tab-docs.tsx": "ca473c605e8409fb506b05e47794c647166c17853924e86e3dae98cd7639202b"
-  },
-  "part-09.txt": {
-    "apps/storybook/src/table-cell-content/table-cell-content-docs.tsx": "ad2d24aa2706324e046403e62d8a8fee79a14698c733e3bc62c126450c6a2738",
-    "apps/storybook/src/table-toolbar/table-toolbar.mdx": "2332472865ab3dc4b5c24bf6d4327f8f5c94d34d59443695799a14096dac026e",
-    "apps/storybook/src/table-toolbar/table-toolbar.stories.tsx": "ca73facd6d6756b756aa47c04614e96fdd19740907644fd354fb7443e897539a",
-    "apps/storybook/src/tabs/tabs-docs.tsx": "df3057fc0082f1188be607164819f0fb262f328c3e7e09eb727eebd0ac592865",
-    "apps/storybook/src/testing/documentation-policy.test.ts": "5cfbb18d5201d73c01ef6c915f206f4e4ff9f030d612c0e0fc2ff18eacbe9cb9",
-    "apps/storybook/src/text-field/text-field-docs.tsx": "bc665c77b70fd8571fa18a8a91cab37b1ae83ba03114f709efce7ab064d2fd24"
-  },
-  "part-10.txt": {
-    "apps/storybook/src/tooltip/tooltip-docs.tsx": "47305404005bef41ef35d8078f958c282367dd9da42db39402dd83c2b4ba7198",
-    "apps/storybook/src/typography/typography.stories.tsx": "43be7511a72685b230cd5de7848b4e06ab78573d92ab91c1053bfae2e8fa58f7",
-    "docs/component-architecture.md": "db9ebc4b28741db2ed778fcfe56c278e2ec96e44898fb0bc1b8df5695a03404d",
-    "docs/input.md": "a6893338643b36cf1dd94dfa7bd149ac4ee6b07d6f77757a10f736ad9b3105c0",
-    "docs/skills-copy/change-verification/SKILL.md": "72cf2af7b13d2329e468c40e7abc2f85d653bbfd2c35b8d5f1523623f91094d2",
-    "docs/skills-copy/component-workflow/SKILL.md": "44a7e029d4e377edf2e62d74602cd7177f161964c3a731e65662d0bbfd25da73"
+    "apps/storybook/src/skeleton/skeleton.stories.tsx": "e8fcf0d0d482f4147d64ba756de26847a8d45b74229ffac4b2077866adbd7151",
+    "apps/storybook/src/tab/tab.stories.tsx": "39cbe6e380455af7075812d71f9770a7aa69db6bb5a1a84b63c1bad1a803098f",
+    "apps/storybook/src/table-cell-content/table-cell-content.stories.tsx": "d27628d83b10dcf0efc1b5dcf5246f035923109a0ecd93a35e93cb84ce28ecad",
+    "apps/storybook/src/tabs/tabs.stories.tsx": "be826e7a6d7600952d1453cf47b679cf7114ec1f235f7439d91e0fbc45ed2ceb",
+    "apps/storybook/src/tokens/tokens.stories.tsx": "774b88a9e808c8985366ffad146c6dccc59ee90baa17131f59ba7787d7595376",
+    "apps/storybook/src/tooltip/tooltip.mdx": "ae9aec242b6094369d480c10c94e6e4be199b084d3adb97711734acf0da486a2",
+    "apps/storybook/src/tooltip/tooltip.stories.tsx": "9e09ab6f846aba124aa8f696217d49ebbe6fb1031a9f644e45a4ade0cc4cb903"
   }
 };
 
 // Original whitespace layout for each transfer part.
 const originalLayouts = {
-  "part-01.txt": "fVKLDsMgCCQXYhb//38ZBbQgbqRWwONxKAkJqcjzmRaS/WYIJYgcaOqRtGNWJiGsBfAYoRFErc+cg4VV3ByMiIWhPy7qBtUu7HTaiSbVyNAUPd0NzToeYatjYgW8N9TOsPdXMdWRFPs6DxLbQTjz3FAoRWudpByAUgUpaSzqrkKi5cqAjPvdUW2OLiTPqoV+xrYhIZFr23XG///VQCPpJnPKXozKsoyz3M7litt8rZI+bfgDt7V8/P5ibZi/70Ce9e/U6Qs=",
-  "part-02.txt": "hVCLCsAgCBSJkAiJ/v9fnWdbq20wSfN1l0lGRi5GnHLOrlKqtqZaizunJ0jDJqboB4o5DA+daKC0aY2ru6x+fxTACYyTy4v/ohTMVMaRPZ6z/YPlg+njT9t3LLaBXjvBS3DnsKJZCW+ZTO4nbC4u+HNC/gA=",
-  "part-03.txt": "lVIJDsQgCCSEGGOa/v+3LgyHukfSpcEOjiCHNGkSmU5iF0MiwiytNYEAuGUrG2cn3Alr+OtuIQuC0IRTUPir9jG6RaLt+uCUuu77Ci3ghnl18EC9wd6DzRXKCGWmfgVPABSOnHL2A5S3gf/9o7gwNJ1WzGF83QzrSIxRXHZXK/BR1JzWmJ4vb2PM6X+ktRKp5nh1e3K1WnSdTtdRqYwr5rO7pdrhvMAGJ5w1qXdWuId1kfM+WV3rLXE+xY3+ST14qS8=",
-  "part-04.txt": "fVABCoAwCBQRGSP6/29Nb2pRNDFjnbe7i4yMooy4i3qK+KM6Vs3jPLzn0KHCtBYEO4KzAGBAQJybEOMiL0kqeLxOVg7Qgi11uemKXqE5l7B/jdmk9NmkN/7MRZtUn0yZ6i9XZappkLLyMsJpNP5ARr/fG/Pl/gI=",
-  "part-05.txt": "bY+NCsAgCIRFJCQiIvb+r+r0+lkbk7Ltjq5PMjKKMmLm2ZklpaTqTZhCYhy+Jalr859FZH26I1tcxYR0Qy5WBEuyCNdcasmfpv8e5JwDaYW+E+E+pg0kEGxmOWkw66aJV2pt/Yrq/eqtFijjeHE1r40ULiCdDQSgHDtqqHE364NuB/accYTOYY9pbg==",
-  "part-06.txt": "bU4BCgAhCJMQERH//1tvWlTcnbTIbc4oKYmAwSICqJniMah5yikpSHDLpl3lPlyN9rRHhPdVQfrK+1+DDBRz9bUNAtpLm1iz3z+eVLd99DY+",
-  "part-07.txt": "dVABCsQgDJNSRIYU8f9/9ZrUut24K66rtYkxZZVVPFYR4dJaq3/t6mZjzjmsX6jPpuEQWQWwWIAHWEX0hJCu6u6z9n8A81rGo0JB7IPosIJMQdgYLoRiQOn8jQw+XXBPUPEedOse+xIYSvIBP12wdIDV+/mBPfMY7Ns62JVb5ujeLnYbHv9ZX1ooot8pSRLuXgTBBw==",
-  "part-08.txt": "bVCBCkMhCBQJEZGI/f+/Ni9drbdFHlfWnUqTJhEBmblwRRORCDXz3rsDxivWKH5fmcp6ayCNoZhifClP6KqqTDyqk2z+YdzaTpuHeGAfY7mGQenTT7Go4PhXW6Ehex/XKhb9weDKZueQc8utqaxPi3KoMflX5Ex0XZv+Ke1M2Ds8EsaDXz/f",
-  "part-09.txt": "fVABCsQwCBMpIqWUsv//1TOx2902OGld2sWkKiEhIsiqXM3McnvvY845kNaxCtxPBN3JxacphGpBrsSaasvQEt4XxaQxiPWfYW4XJjB3qKMkJVwZApKytgRsM1gKH5Zvl/jpKh++8Gx290DVyreTczCU4oAynReRmsybGzebEj0yrmH9x2U+XgP9AA==",
-  "part-10.txt": "XVALCgUhCBSJkJCI6P5X7Y2Wsb52Z/1Noy5t2kQAMx+UWisgUgXf1uDUwkaxulHswnX40M1Iq6W8pATB6oIDTag4FVXoqpoVb9G0jznnmMNN1yYnrdrPUaegvNYyXqagqlBsEpNuOntRuDf8BOJPRJiqsL8OCuyncbf3reKnvSYp2rnnX+JO9xTzzSTxlL9j5H5I/AA="
+  "part-01.txt": "XVAJCgAhCBQRkYiI/f9fW8cO2x2Iag7NaNAgxyBmFlFVERwEG4HckkDyxTBHaIRErvFNZOKUwmmaoUxOJZH8qrRK4T0Lcjf6d4j81Rw5K9VRanP0/vRWi6lsV+RhMpv0JKw4ts2vgW/qOz5qwMD5dXvm4HJbL8/JzkQv",
+  "part-02.txt": "bU9bCgBBCBKJ7n/jNqthHmwfY6ikg0AgJ0DSNAO1QeyhJYf2I4o296T4x/sjRQN75Jq09Jn8HVCLD7eeBrVYdXSLPLo2zavlpgSqA+42I/MK7eQdUvp5/PnofPAD",
+  "part-03.txt": "RVABDsQwCPIaYu7/H3YCtpJspiBUGxUVcYyIPnQF8k8kRPInvoX+qCUBayAOresXNRWTARqs21v2lMg4L8TE3ul8NS2TN/xxO8K1/4gZ6BSvna2mc1pxt3kj7HuQk6hKeVe2rth5i90zPg==",
+  "part-04.txt": "dVKBCsQgCA0RCRkjRsT9/4926vNa4+6kVeh7T6eVWWYp+ZEbiwhjYyZ4M8YM3w2HIwMcbI/TwizVLzWWqsd5aBVe4SB9lCVruPWZQpu23JyYJDuf0gJV5iMn2/KrJTeTKnYK6kpcfJZoBsYrjNVsQ61QNCUgIKJaHXyo3ijKhN7RWv2HKa8TTXaa4Z3hiczQj+lFhQeClr1d/WoenH/8NdZObpdbO+3S++hmQC7Mz0OD6Vjbx2sMsCKDRht0/SCmlR3GuCg685yjzWjNeH8h+8ui8v/g/e2sp8Br7G8="
 };
 const originalPartHashes = {
-  "part-01.txt": "33c3f16cd37cb8c7b4d77aa2f4b12de82be55dbdd4db4f83a274fae6b3bff913",
-  "part-02.txt": "a3b9b16b6b5a5e64475dd5255f57e06fd4c297d304c052f7e943cfa853581a4f",
-  "part-03.txt": "f7a078321a055c413f6336f04d32460ea4c26b6cd9b581e0e72e715dd7a78d4e",
-  "part-04.txt": "641a25a1a2838e5b454e1ed69b60bf13fe5562275fa48847b2ee9c63e3b65965",
-  "part-05.txt": "74afa70a956896503da0df557028261721cd28b0bf1093fec8c4864c1a2f4275",
-  "part-06.txt": "4a9e4837da89d6743c4761a72f92ae91595a5fd194aad1bf23a1662bb1b5aa54",
-  "part-07.txt": "d5ddd47c006415244673026b31b269aa86b2aa504bb4a47afb82668b0d8434ba",
-  "part-08.txt": "62b32751c48f2844f09ef1c70ebf360d177efd79144e74e11e476e21952f0c71",
-  "part-09.txt": "231f313a8fe6b9c153a29a4c1fe0ed8d8f3a5190d1980b51f002ad562b645756",
-  "part-10.txt": "4908a2535029658fbe71e20a37f24f14f5ba29cfe2cbf18d3993b8880f15fbbe"
+  "part-01.txt": "ecc9c7d2aeda38663043288e8d7a936dd9c74d60955a4c22d03a8b902ad8fc68",
+  "part-02.txt": "05d7e8871f0f9d213d906924464ac1d85266647ccfdeb33c551d9d740f2bd4e9",
+  "part-03.txt": "8e574d38f4dd3d7b9fb346996e0974ee36b58f4627f3907b27158c956a0cd055",
+  "part-04.txt": "01096df9d78845743d260811752a45f3283469a8acdbfd50ef882ba565c6ec7c"
 };
 
-const filesToDelete = [
-  'apps/storybook/src/shared/visual-state-rules.test.ts',
-  'apps/storybook/src/shared/visual-state-rules.ts',
-  'apps/storybook/src/shared/visual-state.tsx',
-];
+const filesToDelete = [];
 
 const inputDir = dirname(fileURLToPath(import.meta.url));
 const outputDir = process.argv[2]
   ? resolve(process.argv[2])
-  : join(inputDir, 'restored-r2-to-r3');
+  : join(inputDir, 'restored-r1-missing-to-r3');
 
 function validatePath(path) {
   const segments = path.split('/');
@@ -216,7 +156,7 @@ async function main() {
     throw new Error('Usage: node restore.mjs [new-output-directory]');
   }
 
-  // Validate all ten parts and all paths before writing anything.
+  // Validate all four parts and all paths before writing anything.
   const files = new Map();
   for (const [name, expected] of Object.entries(expectedFiles)) {
     for (const { path, content } of await readPart(name, expected)) {
@@ -227,8 +167,8 @@ async function main() {
       files.set(path, content);
     }
   }
-  if (files.size !== 60) {
-    throw new Error(`Expected 60 distinct files, found ${files.size}.`);
+  if (files.size !== 28) {
+    throw new Error(`Expected 28 distinct files, found ${files.size}.`);
   }
 
   // Never write into an existing directory or delete project files.

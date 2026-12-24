@@ -1,0 +1,345 @@
+MENORA UI | R1 MISSING FILES TO R3 | PART 03/04
+
+Paths are relative to the project root. Replace or create each file with the exact content between the markers.
+
+===== BEGIN FILE: apps/storybook/src/menu/menu.stories.tsx =====
+import {
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  MenuPopover,
+  Button,
+  CheckIcon,
+  type MenuProps,
+} from '@menora-ui/components';
+import { fn, expect, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Molecules/Menu',
+  component: Menu,
+  args: {
+    'aria-label': 'Account actions',
+    children: (
+      <>
+        <MenuItem label="View documents" onSelect={fn()} />
+        <MenuItem label="Unavailable" disabled />
+        <MenuItem label="Edit details" />
+        <MenuSeparator />
+        <MenuItem tone="danger" label="Remove access" />
+      </>
+    ),
+  },
+  argTypes: { 'aria-label': { control: 'text' }, children: { control: false } },
+  parameters: { layout: 'padded' },
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Menu',
+  render: (args: MenuProps) => <Menu {...args} />,
+});
+
+export const WithTrigger = meta.story({
+  tags: ['!dev'],
+  name: 'Expanded menu',
+  parameters: { layout: 'padded', controls: { disable: true } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
+    await expect(await within(canvasElement.ownerDocument.body).findByRole('menu')).toBeVisible();
+  },
+  render: () => (
+    <MenuPopover label="Account actions" trigger={<Button>Actions</Button>}>
+      <MenuItem
+        label="View documents"
+        icon={<CheckIcon size="small" />}
+        description="Open your document library"
+      />
+      <MenuItem label="Edit details" />
+      <MenuItem label="Unavailable" disabled />
+      <MenuSeparator />
+      <MenuItem tone="danger" label="Remove access" />
+    </MenuPopover>
+  ),
+});
+export const KeyboardInteraction = meta.story({
+  name: 'Keyboard navigation',
+  tags: ['dev', '!autodocs'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('menu').focus();
+    await expect(canvas.getByRole('menuitem', { name: 'View documents' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(canvas.getByRole('menuitem', { name: 'Edit details' })).toHaveFocus();
+  },
+});
+===== END FILE: apps/storybook/src/menu/menu.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/nav-item/nav-item.stories.tsx =====
+import { NavItem, CheckIcon, type NavItemProps } from '@menora-ui/components';
+import { expect, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Molecules/NavItem',
+  component: NavItem,
+  args: {
+    label: 'Payments',
+    icon: <CheckIcon />,
+    active: true,
+    disabled: false,
+    collapsed: false,
+    count: 3,
+  },
+  argTypes: {
+    label: { control: 'text' },
+    active: { control: 'boolean' },
+    collapsed: { control: 'boolean' },
+    disabled: { control: 'boolean' },
+    icon: { control: false },
+    count: { control: 'number' },
+    tooltipSide: { control: 'inline-radio', options: ['left', 'right'] },
+  },
+  parameters: { layout: 'padded' },
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'NavItem',
+  render: (args: NavItemProps) => (
+    <div style={{ width: 240, maxWidth: '100%' }}>
+      <NavItem {...args} />
+    </div>
+  ),
+});
+
+export const CurrentPage = meta.story({
+  name: 'Current page semantics',
+  tags: ['dev', '!autodocs'],
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: /Payments/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  },
+});
+===== END FILE: apps/storybook/src/nav-item/nav-item.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/select/select.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { IsolatedStory } from '../shared/isolated-story';
+import { SelectDocumentation } from './select-docs';
+import * as Stories from './select.stories';
+
+<Meta of={Stories} />
+
+<SelectDocumentation
+  expanded={<IsolatedStory of={Stories.Expanded} height={300} />}
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+>
+  <div className="component-docs__workbench">
+    <Canvas layout="centered" meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</SelectDocumentation>
+===== END FILE: apps/storybook/src/select/select.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/select/select.stories.tsx =====
+import { Select } from '@menora-ui/components';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+
+const options = [
+  { value: 'health', label: 'Health insurance', description: 'Medical expenses' },
+  { value: 'car', label: 'Car insurance' },
+  { value: 'life', label: 'Life insurance', disabled: true },
+];
+
+const meta = preview.meta({
+  component: Select,
+  title: 'Molecules/Select',
+  args: { id: 'select-playground', label: 'Insurance type', options, onValueChange: fn() },
+  argTypes: {
+    size: { control: 'inline-radio', options: ['small', 'medium', 'large'] },
+    options: { control: 'object' },
+    disabled: { control: 'boolean' },
+    label: { control: 'text' },
+    placeholder: { control: 'text' },
+    value: { control: false },
+  },
+});
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Select',
+});
+export const KeyboardInteraction = meta.story({
+  tags: ['dev', '!autodocs'],
+  name: 'Open and select',
+  args: { onValueChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('combobox', { name: 'Insurance type' });
+    await userEvent.click(trigger);
+    await expect(canvas.getByRole('listbox')).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole('option', { name: 'Health insurance Medical expenses' }),
+    );
+    await expect(trigger).toHaveTextContent('Health insurance');
+    await expect(args.onValueChange).toHaveBeenCalledWith('health');
+    await userEvent.click(trigger);
+    await userEvent.keyboard('{Escape}');
+    await expect(trigger).toHaveFocus();
+    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument();
+  },
+});
+export const Expanded = meta.story({
+  tags: ['!dev'],
+  name: 'Expanded options',
+  parameters: { layout: 'padded', controls: { disable: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Insurance type' }));
+    await expect(canvas.getByRole('listbox')).toBeVisible();
+  },
+});
+===== END FILE: apps/storybook/src/select/select.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/shared/isolated-story.tsx =====
+import { useOf, type Of } from '@storybook/addon-docs/blocks';
+import { createContext, useContext } from 'react';
+import type { Direction } from '@menora-ui/components';
+
+export const DocsDirectionContext = createContext<Direction>('rtl');
+
+interface IsolatedStoryProps {
+  of: Of;
+  height: number;
+  label?: string;
+}
+
+/**
+ * Use Storybook's real story iframe for open overlays. Unlike inline stories,
+ * these cannot trap focus, dismiss another specimen or cover the Docs page.
+ * Storybook's stock non-inline Story omits globals from its iframe URL, so
+ * forward the single current toolbar direction to the official preview route.
+ */
+export function IsolatedStory({ of, height, label }: IsolatedStoryProps) {
+  const { story } = useOf(of, ['story']);
+  const direction = useContext(DocsDirectionContext);
+  const query = new URLSearchParams({
+    id: story.id,
+    viewMode: 'story',
+    globals: `direction:${direction}`,
+  });
+
+  return (
+    <figure className="component-docs__isolated-story">
+      <figcaption>{label ?? story.name}</figcaption>
+      <iframe
+        title={label ?? story.name}
+        src={`iframe.html?${query.toString()}`}
+        height={height}
+        loading="lazy"
+      />
+    </figure>
+  );
+}
+===== END FILE: apps/storybook/src/shared/isolated-story.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/sidebar/sidebar.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { IsolatedStory } from '../shared/isolated-story';
+import { SidebarDocumentation } from './sidebar-docs';
+import * as Stories from './sidebar.stories';
+
+<Meta of={Stories} />
+
+<SidebarDocumentation
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+  examples={
+    <>
+      <h3>Collapsed navigation</h3>
+      <Canvas meta={Stories} of={Stories.IconOnly} sourceState="hidden" />
+      <IsolatedStory of={Stories.InADrawer} height={480} />
+      <h3>Scrollable navigation</h3>
+      <Canvas meta={Stories} of={Stories.ConstrainedHeight} sourceState="hidden" />
+    </>
+  }
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</SidebarDocumentation>
+===== END FILE: apps/storybook/src/sidebar/sidebar.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/sidebar/sidebar.stories.tsx =====
+import {
+  Button,
+  Drawer,
+  MenuIcon,
+  SearchIcon,
+  CheckIcon,
+  Sidebar,
+  type SidebarProps,
+} from '@menora-ui/components';
+import { useState } from 'react';
+import preview from '../../.storybook/preview';
+const sections = [
+  {
+    label: 'Account',
+    items: [
+      { value: 'overview', label: 'Overview', icon: <MenuIcon /> },
+      { value: 'policies', label: 'Policies', icon: <CheckIcon />, count: 2 },
+      { value: 'documents', label: 'Documents', icon: <SearchIcon /> },
+    ],
+  },
+  {
+    label: 'Support',
+    items: [
+      { value: 'requests', label: 'Requests', icon: <MenuIcon /> },
+      { value: 'messages', label: 'Messages', icon: <SearchIcon />, count: 1 },
+    ],
+  },
+];
+const footerItems = [{ value: 'help', label: 'Help and support', icon: <CheckIcon /> }];
+const meta = preview.meta({
+  title: 'Organisms/Sidebar',
+  component: Sidebar,
+  args: {
+    sections,
+    footerItems,
+    brand: 'Account portal',
+    activeValue: 'overview',
+    collapsible: true,
+  },
+  parameters: { layout: 'fullscreen' },
+});
+export const Default = meta.story({ tags: ['!dev'] });
+export const IconOnly = meta.story({ tags: ['!dev'], args: { defaultCollapsed: true } });
+function DrawerSample(args: SidebarProps) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open navigation</Button>
+      <Drawer open={open} onOpenChange={setOpen} title="Navigation" size="small" side="start" flush>
+        <Sidebar {...args} collapsible={false} onNavigate={() => setOpen(false)} />
+      </Drawer>
+    </>
+  );
+}
+export const InADrawer = meta.story({
+  tags: ['!dev'],
+  render: (args: SidebarProps) => <DrawerSample {...args} />,
+});
+export const ConstrainedHeight = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: (args: SidebarProps) => (
+    <div style={{ blockSize: '320px' }}>
+      <Sidebar {...args} />
+    </div>
+  ),
+});
+===== END FILE: apps/storybook/src/sidebar/sidebar.stories.tsx =====

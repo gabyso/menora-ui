@@ -1,0 +1,388 @@
+MENORA UI | R1 MISSING FILES TO R3 | PART 01/04
+
+Paths are relative to the project root. Replace or create each file with the exact content between the markers.
+
+===== BEGIN FILE: apps/storybook/src/accordion/accordion.stories.tsx =====
+import { Accordion, type AccordionProps } from '@menora-ui/components';
+import { expect, userEvent, within } from 'storybook/test';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Molecules/Accordion',
+  component: Accordion,
+  args: {
+    type: 'single',
+    items: [
+      { value: 'one', title: 'Personal details', content: 'Your contact information' },
+      { value: 'two', title: 'Payment details', content: 'Your payment information' },
+      { value: 'three', title: 'Documents', content: 'Your documents', disabled: true },
+    ],
+    defaultValue: ['one'],
+  },
+  argTypes: {
+    type: { control: 'inline-radio', options: ['single', 'multiple'] },
+    items: { control: 'object' },
+    defaultValue: { control: 'object' },
+    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
+    value: { control: false },
+  },
+  parameters: { layout: 'padded' },
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Accordion',
+  render: (args: AccordionProps) => <Accordion {...args} />,
+});
+
+export const SingleInteraction = meta.story({
+  name: 'Single selection',
+  tags: ['dev', '!autodocs'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Payment details' }));
+    await expect(canvas.getByRole('button', { name: 'Personal details' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(canvas.getByRole('button', { name: 'Payment details' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  },
+});
+===== END FILE: apps/storybook/src/accordion/accordion.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/autocomplete/autocomplete.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { IsolatedStory } from '../shared/isolated-story';
+import { AutocompleteDocumentation } from './autocomplete-docs';
+import * as Stories from './autocomplete.stories';
+
+<Meta of={Stories} />
+
+<AutocompleteDocumentation
+  expanded={<IsolatedStory of={Stories.Expanded} height={340} />}
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+>
+  <div className="component-docs__workbench">
+    <Canvas layout="centered" meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</AutocompleteDocumentation>
+===== END FILE: apps/storybook/src/autocomplete/autocomplete.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/autocomplete/autocomplete.stories.tsx =====
+import { Autocomplete } from '@menora-ui/components';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import preview from '../../.storybook/preview';
+
+const options = [
+  { value: 'health', label: 'Health insurance' },
+  { value: 'car', label: 'Car insurance' },
+  { value: 'life', label: 'Life insurance', disabled: true },
+];
+
+const meta = preview.meta({
+  component: Autocomplete,
+  title: 'Molecules/Autocomplete',
+  args: {
+    id: 'autocomplete-playground',
+    label: 'Insurance type',
+    options,
+    onValueChange: fn(),
+    description: 'Find an insurance product',
+  },
+  argTypes: {
+    size: { control: 'inline-radio', options: ['small', 'medium', 'large'] },
+    options: { control: 'object' },
+    disabled: { control: 'boolean' },
+    label: { control: 'text' },
+    description: { control: 'text' },
+    error: { control: 'text' },
+    placeholder: { control: 'text' },
+    value: { control: false },
+  },
+});
+
+export const Default = meta.story({
+  tags: ['!dev'],
+  name: 'Autocomplete',
+});
+export const KeyboardInteraction = meta.story({
+  name: 'Filter, select and restore',
+  tags: ['dev', '!autodocs'],
+  args: { onValueChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole('combobox', { name: 'Insurance type' });
+    await userEvent.type(input, 'car');
+    await expect(canvas.getByRole('option', { name: 'Car insurance' })).toBeVisible();
+    await expect(
+      canvas.queryByRole('option', { name: 'Health insurance' }),
+    ).not.toBeInTheDocument();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(input).toHaveValue('Car insurance');
+    await expect(args.onValueChange).toHaveBeenCalledWith('car');
+    await userEvent.type(input, 'zzz');
+    await expect(canvas.getByRole('status')).toHaveTextContent('No results');
+    await userEvent.keyboard('{Escape}');
+    await expect(input).toHaveValue('Car insurance');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    await expect(input).toHaveValue('');
+    await expect(input).toHaveFocus();
+  },
+});
+export const Expanded = meta.story({
+  tags: ['!dev'],
+  name: 'Expanded options',
+  parameters: { layout: 'padded', controls: { disable: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole('combobox', { name: 'Insurance type' }), 'insurance');
+    await expect(canvas.getByRole('listbox')).toBeVisible();
+  },
+});
+===== END FILE: apps/storybook/src/autocomplete/autocomplete.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/card/card.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { CardDocumentation } from './card-docs';
+import * as Stories from './card.stories';
+
+<Meta of={Stories} />
+
+<CardDocumentation
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+  examples={
+    <>
+      <h3>Multiple selection</h3>
+      <Canvas meta={Stories} of={Stories.WithAvatarSelectable} sourceState="hidden" />
+      <h3>Single selection</h3>
+      <Canvas meta={Stories} of={Stories.WithRadio} sourceState="hidden" />
+      <h3>Media tones</h3>
+      <Canvas meta={Stories} of={Stories.MediaTones} sourceState="hidden" />
+      <h3>Horizontal layout</h3>
+      <Canvas meta={Stories} of={Stories.Horizontal} sourceState="hidden" />
+      <h3>Narrow layout</h3>
+      <Canvas meta={Stories} of={Stories.Narrow} sourceState="hidden" />
+    </>
+  }
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</CardDocumentation>
+===== END FILE: apps/storybook/src/card/card.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/card/card.stories.tsx =====
+import { Avatar, Button, Card, Checkbox, Radio, type CardProps } from '@menora-ui/components';
+import { useState } from 'react';
+import preview from '../../.storybook/preview';
+
+const meta = preview.meta({
+  title: 'Molecules/Card',
+  component: Card,
+  args: {
+    title: 'Policy documents',
+    description: 'Review your current coverage.',
+    orientation: 'vertical',
+    tone: 'neutral',
+    headingLevel: 3,
+  },
+  argTypes: {
+    orientation: { control: 'inline-radio', options: ['vertical', 'horizontal'] },
+    tone: { control: 'inline-radio', options: ['neutral', 'primary', 'secondary'] },
+    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
+  },
+});
+export const Default = meta.story({
+  tags: ['!dev'],
+  render: (args: CardProps) => <Card {...args} actions={<Button>View documents</Button>} />,
+});
+
+const people = [
+  { name: 'Noam Levi', description: 'Account holder', disabled: false },
+  { name: 'Maya Levi', description: 'Family member', disabled: false },
+  { name: 'Daniel Levi', description: 'Not available', disabled: true },
+];
+
+function SelectablePeople() {
+  const [selected, setSelected] = useState<string[]>(['Maya Levi']);
+  return (
+    <fieldset>
+      <legend>Choose people for the policy review</legend>
+      <p role="status">{selected.length} people selected</p>
+      <div className="component-docs__strip">
+        {people.map(({ name, description, disabled }) => (
+          <Card
+            key={name}
+            title={name}
+            description={description}
+            leading={<Avatar name={name} decorative />}
+          >
+            <Checkbox
+              aria-label={`Select ${name}`}
+              checked={selected.includes(name)}
+              disabled={disabled}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setSelected((previous) =>
+                  checked ? [...previous, name] : previous.filter((person) => person !== name),
+                );
+              }}
+            />
+          </Card>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export const WithAvatarSelectable = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => <SelectablePeople />,
+});
+export const WithRadio = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <fieldset>
+      <legend>Choose coverage</legend>
+      <div className="component-docs__strip">
+        <Card title="Car insurance">
+          <Radio aria-label="Choose Car insurance" name="coverage" value="car" defaultChecked />
+        </Card>
+        <Card title="Health insurance">
+          <Radio aria-label="Choose Health insurance" name="coverage" value="health" />
+        </Card>
+      </div>
+    </fieldset>
+  ),
+});
+export const MediaTones = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div className="component-docs__strip">
+      {(['primary', 'secondary', 'neutral'] as const).map((tone) => (
+        <Card
+          key={tone}
+          title={tone}
+          tone={tone}
+          media={<Avatar name="Noam Levi" size="large" decorative />}
+        />
+      ))}
+    </div>
+  ),
+});
+
+function HorizontalExample({ narrow = false }: { narrow?: boolean }) {
+  return (
+    <div style={{ inlineSize: narrow ? '320px' : '640px', maxInlineSize: '100%' }}>
+      <Card
+        title="Contact details"
+        description="Keep your account information updated."
+        orientation="horizontal"
+        tone="primary"
+        media={<Avatar name="Noam Levi" size="large" decorative />}
+        actions={<Button>Update details</Button>}
+      />
+    </div>
+  );
+}
+
+export const Horizontal = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => <HorizontalExample />,
+});
+export const Narrow = meta.story({
+  tags: ['!dev'],
+  parameters: { controls: { disable: true } },
+  render: () => <HorizontalExample narrow />,
+});
+===== END FILE: apps/storybook/src/card/card.stories.tsx =====
+
+===== BEGIN FILE: apps/storybook/src/data-table/data-table.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+
+import { DataTableDocumentation } from './data-table-docs';
+import { DocsSection } from '../shared/component-docs';
+import * as Stories from './data-table.stories';
+
+<Meta of={Stories} />
+
+<DataTableDocumentation api={<ArgTypes of={Stories.Default} exclude={['key']} />}>
+  <DocsSection title="Playground">
+    <div className="component-docs__workbench">
+      <Canvas layout="padded" meta={Stories} of={Stories.Default} sourceState="hidden" />
+      <Controls
+        of={Stories.Default}
+        include={['label', 'density', 'loading', 'emptyLabel', 'loadingLabel']}
+      />
+    </div>
+  </DocsSection>
+  <DocsSection title="Search, filter & selection">
+    <p>
+      Search with the shared TableToolbar and select policies with their checkboxes. The Active only
+      action changes the application-provided rows while DataTable continues to own client search,
+      sorting and paging.
+    </p>
+    <Canvas of={Stories.WithSearchAndSelection} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Compact density">
+    <p>Use compact spacing for denser records; column meaning and controls remain unchanged.</p>
+    <Canvas of={Stories.Compact} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Empty and loading">
+    <h3>Empty</h3>
+    <Canvas of={Stories.Empty} sourceState="hidden" />
+    <h3>Initial loading</h3>
+    <Canvas of={Stories.InitialLoading} sourceState="hidden" />
+    <h3>Refreshing existing records</h3>
+    <Canvas of={Stories.Refreshing} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Responsive layout">
+    <p>
+      A narrow example of the same table. Scroll within the table rather than hiding columns.
+      Pagination remains available below it.
+    </p>
+    <Canvas of={Stories.Narrow} sourceState="hidden" />
+  </DocsSection>
+  <DocsSection title="Externally managed data">
+    <p>
+      A deterministic example of an application supplying a page and total count; no live API or
+      network request is involved.
+    </p>
+    <Canvas of={Stories.ServerMode} sourceState="hidden" />
+  </DocsSection>
+</DataTableDocumentation>
+===== END FILE: apps/storybook/src/data-table/data-table.mdx =====
+
+===== BEGIN FILE: apps/storybook/src/dialog/dialog.mdx =====
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { IsolatedStory } from '../shared/isolated-story';
+import { DialogDocumentation } from './dialog-docs';
+import * as Stories from './dialog.stories';
+
+<Meta of={Stories} />
+
+<DialogDocumentation
+  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
+  examples={
+    <>
+      <IsolatedStory of={Stories.Destructive} height={400} />
+      <IsolatedStory of={Stories.WithAForm} height={440} />
+    </>
+  }
+>
+  <div className="component-docs__workbench">
+    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
+    <Controls of={Stories.Default} />
+  </div>
+</DialogDocumentation>
+===== END FILE: apps/storybook/src/dialog/dialog.mdx =====
