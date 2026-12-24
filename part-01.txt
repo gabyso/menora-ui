@@ -1,388 +1,306 @@
-MENORA UI | R1 MISSING FILES TO R3 | PART 01/04
+MENORA UI | R3 TO R4 | PART 01/04
 
 Paths are relative to the project root. Replace or create each file with the exact content between the markers.
 
-===== BEGIN FILE: apps/storybook/src/accordion/accordion.stories.tsx =====
-import { Accordion, type AccordionProps } from '@menora-ui/components';
-import { expect, userEvent, within } from 'storybook/test';
-import preview from '../../.storybook/preview';
+===== BEGIN FILE: docs/component-architecture.md =====
+# Component architecture
 
-const meta = preview.meta({
-  title: 'Molecules/Accordion',
-  component: Accordion,
-  args: {
-    type: 'single',
-    items: [
-      { value: 'one', title: 'Personal details', content: 'Your contact information' },
-      { value: 'two', title: 'Payment details', content: 'Your payment information' },
-      { value: 'three', title: 'Documents', content: 'Your documents', disabled: true },
-    ],
-    defaultValue: ['one'],
+## Composition model
+
+The library follows Atomic Design without exposing atomic categories as package names:
+
+| Atomic Design term | Repository term         | Purpose                                          | Examples                                     |
+| ------------------ | ----------------------- | ------------------------------------------------ | -------------------------------------------- |
+| Atom               | Primitive               | Small semantic interaction or display unit       | Button, Icon, Input, Surface                 |
+| Molecule           | Composite               | One focused task built from primitives           | FormField, SearchInput, AmountField          |
+| Organism           | Pattern                 | Reusable domain-light section                    | FilterBar, SummaryCardGroup, StepHeader      |
+| Template / page    | Application composition | Product workflow, data, routing, and permissions | Claim page, pension flow, customer dashboard |
+
+The terms describe composition, not visual size. A molecule must compose existing Menora atoms; implement missing atoms before building a molecule. For example, TextField will compose Input, native HTML labels and helper/error presentation atoms after those primitives exist. Do not bypass the rule by wrapping a renderer-provided composite. A primitive Input may expose invalid state but does not own label text, helper messages or validation logic.
+
+### Classification review
+
+Labels are native HTML semantics, not a published Menora atom. Keep shared field-label visual rules in the field composition, connect the label to its control, and preserve accessible descriptions and required/disabled states.
+
+Classify the actual public responsibility, not the name, screenshot, number of DOM elements or the underlying MUI component.
+
+- **Atom:** one semantic control or passive display unit. A Button can contain an icon, a loading indicator, or text; those are content of the same control, not independent interactions. An atom may accept passive content slots; it does not own a separate interactive control, field-message layout, popup composition, or linked content panel.
+- **Molecule:** one focused task composed of existing atoms. Identify prerequisites and import the actual Menora primitives. For example, TextField uses Input, native HTML labels and field-message presentation; SearchField uses Input and an independently operable IconButton. A labeled choice row is a composition of a choice control, a native label and optional message, not a reason to duplicate those inside every atom.
+- **Organism:** a reusable domain-light section composed from atoms and molecules, such as Header or Sidebar.
+- **Foundation/infrastructure:** tokens, typography roles, icons as a catalog, and the provider are not application molecules. Individual icons are passive atoms.
+
+For each handoff entry record its intended Storybook category and concrete atom prerequisites before implementing the public API. If a proposed atom owns multiple distinct responsibilities, split the primitive from the composite; do not simply rename a complex renderer wrapper. Check its real imports and public props, not just the folder name. Reuse established smaller compositions where appropriate rather than duplicating their atoms or behavior; do not bypass the atom layer. Escalate any semantic or visual disagreement with the handoff to the owner before coding that component.
+
+Use Storybook categories Foundations, Atoms, Molecules, Organisms, and Examples (application examples only). Keep the entity-first source layout and root public imports independent of this hierarchy.
+
+## Layering for a complex component
+
+Every complex component is split by responsibility:
+
+```text
+@menora-ui/contracts   private shared React props, vocabulary and state types
+        │
+@menora-ui/behaviors   pure validation, state transitions, and derived state
+        │
+renderer package       React orchestration, refs, events, styling, and private slots
+        │
+public package export  self-contained semantic React API
+```
+
+## Entity-first source layout
+
+Each component or cohesive capability owns a kebab-case folder directly under its project's `src/`. Use the same folder name across layers. Atomic Design describes composition and does not require additional `primitives/`, `composites/`, or `patterns/` directory levels.
+
+```text
+packages/
+  components/src/button/
+    index.ts
+    button.tsx
+    button.test.tsx
+  contracts/src/button/
+    index.ts
+    button.contract.ts
+  behaviors/src/button/
+    index.ts
+    button.behavior.ts
+    button.behavior.test.ts
+  styles/src/button/
+    index.ts
+    button.styles.ts
+    button.styles.test.ts
+legacy/components/src/button/
+    index.ts
+    button.tsx
+    button.test.tsx
+apps/storybook/src/button/
+    button.stories.tsx
+    button.mdx
+    button-docs.tsx
+```
+
+- Each library entity has exactly one primary implementation entry named after the entity and its layer. Use named exports. Descriptive filenames make editor tabs distinguishable and avoid collisions when shared layers are consolidated. Each library entity also has a single `index.ts` barrel for its deliberate named exports. Keep tests, private slots, hooks and other supporting modules descriptively named in the owning entity folder.
+- Put genuinely shared logic in a named capability folder (for example, `button-control/`), not in a catch-all utility directory. Shared Storybook documentation infrastructure belongs in its own `shared/` folder.
+- Put cross-entity integration tests and shared test setup in `testing/`; place ambient declarations in `types/`. Keep package root entry barrels, the consumer fixture's `main.tsx`, and the token generator's existing `tokens.tokens.json` input at the source root. The latter two are explicit tool/public-source exceptions. Storybook retains its tooling-required story and MDX filenames.
+- Every source index is an import/re-export-only barrel, at the package root and entity level. Import across entities via their directory, for example `./button` or `../provider`. Within an entity, import sibling implementation modules directly to avoid a circular dependency via its own barrel. Consumers keep importing the public package root.
+- The repository boundary check rejects unexpected files directly under `src/`, missing or duplicate named library entity implementations, and missing or duplicate entity barrels. ESLint enforces the barrel-only rule at every source level.
+
+### Public API completeness
+
+Register each new renderer entity in `scripts/public-api-policy.json` as shared, modern-only, or private. The policy records approved runtime names and lane availability, not duplicate type definitions. Public types are derived from the corresponding shared contract; explicitly private types or slots are excluded. Re-export all approved public values and types from the implementation, entity barrel and package root. Do not use an unrestricted root export when it exposes private helpers.
+
+After building, run `pnpm check:public-api` (also executed by `pnpm verify`). It rejects unclassified renderer entities, missing or unexpected exports, and private-package declaration leaks. It checks source barrels, emitted declarations, ESM bundle export names, and CommonJS runtime loading; Modern also checks native Node ESM loading. Legacy targets bundler ESM and CommonJS SSR, not native Node ESM with MUI 4 directory entry points.
+
+After Legacy is retired, move each private layer's role-specific implementation and test files into the matching modern folder without renaming them. Merge only the needed exports into the existing entity barrel rather than copying layer index files over it. Update imports and remove obsolete private packages only once their remaining consumers are migrated. For example:
+
+```text
+packages/components/src/button/
+  index.ts
+  button.tsx
+  button.test.tsx
+  button.contract.ts
+  button.behavior.ts
+  button.behavior.test.ts
+  button.styles.ts
+  button.styles.test.ts
+```
+
+Keep genuine shared capabilities shared; do not duplicate them across entity folders. No public import changes are needed merely to reorganize source.
+
+The folders above are implementation details. Public imports remain stable:
+
+```ts
+import { Button, FilterBar, FormField } from '@menora-ui/components';
+```
+
+The MUI 5 and MUI 9 candidates use the same renderer source. The legacy MUI 4 renderer uses the same entity naming while keeping its own implementation. A renderer must not import another renderer.
+
+## Public API rules
+
+- Prefer a small semantic API over forwarding every MUI prop. Raw MUI types are not public contracts.
+- Define complete shared React props in contracts and defaults in behaviors. Renderers import and re-export contracts, including content and event types. Keep runtime React behavior and MUI APIs in renderers.
+- Keep generated public declarations self-contained; private foundation, MUI, Emotion, and JSS types must not appear in them.
+- Use controlled state for product-owned state and support uncontrolled state only when it removes real boilerplate without creating two sources of truth.
+- Use compound components only when consumers genuinely need to rearrange meaningful regions. Otherwise prefer one component with named semantic props.
+- Keep slots private by default. Promote a slot only after it has stable semantics, accessibility rules, and equivalent behavior in supported renderers.
+- Prefer explicit variants over Boolean prop combinations that can create invalid states.
+- Accept data and callbacks; do not fetch data, navigate, check permissions, or embed product workflow in the design-system package.
+- Expose refs only for documented focus or measurement use cases.
+
+## Required states and evidence
+
+Before a component can be called supported, define and verify:
+
+1. Default, hover, focus-visible, active, disabled, busy, empty, error, and read-only states where applicable.
+2. Accessible name, description, error association, keyboard model, focus order, and screen-reader semantics.
+3. RTL layout and keyboard behavior, responsive behavior, zoom/reflow, high contrast, and reduced motion.
+4. Pure behavior tests, rendered interaction tests, and Storybook stories for representative states.
+5. Compatibility fixtures for each renderer/runtime combination claimed as supported.
+
+Storybook documents the modern renderer first. Compatibility renderers receive their own fixtures; visual resemblance alone does not prove semantic compatibility.
+
+## Promotion rule
+
+Build the smallest useful primitive or composite first. Promote a repeated composition to a pattern only when at least two real product usages share the same semantics and accessibility model. Business-specific organisms stay in the consuming application until that evidence exists.
+
+### Storybook documentation standard
+
+Use Button as the reference for file structure and shared presentation; Input is the reference for controls requiring richer state documentation. Each component owns its CSF4 story, MDX page and documentation implementation in its entity folder.
+
+- Playground: one clean, editable Canvas and relevant Controls. No automatic `play` interactions or test data mutation on the playground. ESLint rejects a `play` property on the CSF4 `Default` export. When bundled docgen displays minified default expressions, use `defaultSummary` from the local `story-control` entity with the actual public default value, not the demonstration value.
+- Visual reference: group examples by independent developer decisions, such as variants, sizes, composition and consequential public-prop states. Do not create galleries for behavior-only props or trivial content differences that do not clarify appearance; explain those in Usage and the public API. Use Storybook’s native global direction toolbar as the sole layout-direction selector, defaulting to RTL. The Canvas decorator and DocsContainer share this global; use attached MDX (`Meta of={Stories}`) so Docs can resolve its story context. Apply the `!dev` tag to the Default playground story, not the CSF meta; the attached documentation must remain visible. Do not make direction-only stories, per-story direction overrides, duplicate RTL/LTR examples or direction playground controls. Keep `dir` and `inputDir` in the API reference; independent value direction (email, URLs) and script/typography demonstrations are legitimate exceptions. Include only applicable dimensions. Use the shared `StateMatrix` for meaningful semantic-state comparisons and `Example` for compact comparisons. Show loading (Button uses `busy`), invalid or read-only fields, selection, empty results, and open overlays when they clarify a developer decision. Do not create galleries of transient hover, pressed, or focus feedback; demonstrate those naturally in the Playground and verify them in named test stories. Avoid redundant default or disabled examples when the Playground already makes the behavior clear. Semantic examples use real public props and present their meaningful state immediately. Do not simulate CSS pseudo states, duplicate component styles or create public props for demos.
+- Usage: keep only caller-owned decisions, composition boundaries, essential required props and meaningful integration guidance. Avoid generic behavior and accessibility prose on component pages. Centralize common accessibility guidance in Foundations/Getting started; retain component-specific naming, labeling and integration requirements in Usage or ArgTypes. Do not add wrapper-owned validation or messages to Input merely to illustrate a future molecule.
+- Source: the native Storybook Canvas Show code control and native Code panel are the only code disclosures. Default to hidden source; never render standalone Source/pre blocks or bespoke code toggles. Use generated source for ordinary stories and explicit story docs.source.code when a complex wrapper obscures an illustrative public-API integration. Keep physical measurements and token names visible as data, not standalone snippets.
+- API: use the Storybook ArgTypes reference where applicable; describe meaningful contracts and keep irrelevant controls out of the playground without hiding public API members. Use native Storybook Controls for adjustable props, not event handlers, refs, IDs, or ARIA-only plumbing; retain these in ArgTypes.
+- Interaction tests: named, separate CSF stories with deterministic args and assertions. Do not embed full interaction-test stories in the docs Canvas. Use isolated story previews for initially open overlays and lists; a deterministic setup action plus a visibility assertion is allowed solely to open the reference. The isolated iframe must inherit the toolbar direction and must never trap focus or overlay the parent docs. Renderer tests remain the primary unit/integration coverage; a static Storybook build is not a substitute for executing interaction tests.
+
+Keep shared documentation presentation in `apps/storybook/src/shared/` and `.storybook/storybook.css`; do not put production visual rules there. The existing pages may adopt this standard incrementally without changing component APIs.
+
+### Disabled interaction feedback
+
+Every disabled atom uses the shared `disabledCursorStyles` from `packages/styles/src/control-state/`. Apply it to the actual disabled hit target, including native input slots and disabled labels. Native Button and IconButton use `disabledNativeButtonStyles` to override the renderer's pointer-event suppression for cursor visibility; their native disabled attribute still blocks activation and descendants must not become separate hit targets. Never use that pointer-event override for ARIA-only disabled controls. Disable hover/active feedback when disabled, including busy buttons that are natively disabled. Read-only controls retain normal selection behavior and cursor. Future atoms and molecules inherit the relevant shared rule rather than duplicating it or styling only Storybook previews.
+
+## Data table composition
+
+For ordinary paged records, compose DataTable from native semantic Material Table primitives and existing Menora atoms/molecules. Keep client transformations pure and server data externally controlled; do not reprocess a supplied server page. Advanced grid features are a separate future decision requiring compatibility and dependency approval. See [the design decision](design-handoff/delta-v2.md).
+
+- Storybook: use one Playground per component. Keep visual comparisons or meaningful composition scenarios in attached Docs; tag Docs-only Canvas/isolated reference stories `!dev` individually. Keep full named interaction-test stories separate and visible. Avoid duplicating a Docs gallery as standalone presets. Foundation showcases and realistic product Examples may remain standalone.
+===== END FILE: docs/component-architecture.md =====
+
+===== BEGIN FILE: docs/skills-copy/change-verification/SKILL.md =====
+---
+name: change-verification
+description: Verify a Menora UI change proportionately. Use after changing runtime code, tests, Storybook, package metadata, tokens, build configuration, or compatibility adapters.
+---
+
+# Change Verification
+
+Run the narrowest relevant checks first, fix failures, then run `pnpm verify` before handoff when dependencies are available.
+
+- Components: run behavior tests, renderer tests, typecheck, build, Storybook build, and inspect RTL/LTR plus keyboard and focus behavior.
+- Storybook: verify that the playground starts with its configured args and has no automatic interaction; full interaction-test stories must be separate. Verify isolated open-state references display their actual overlay on load, retain the global direction, and do not cover or trap focus in the containing docs. Audit the complete Docs and story index: eliminate duplicated playground presets, transient hover/pressed/focus galleries, redundant default/disabled specimens, and direction-only or setup-only galleries. Confirm meaningful developer-facing semantic states such as loading, invalid/read-only fields, selection, empty results and open overlays render directly through real public props. Build the docs, inspect the story index and run interaction stories in a browser when available. Use a fresh session to confirm the global defaults to RTL, then switch the native toolbar between RTL and LTR and verify both Canvas and live Docs examples, including keyboard navigation. Confirm no direction-only stories, per-story global overrides, or duplicate direction playground controls. Review real hover/focus and keyboard behavior in the Playground and interaction tests, and verify semantic state references are correct at rest in both directions. Compare actual computed styles, including focus indicators and disabled feedback, through real interaction rather than simulated CSS. Confirm that code is hidden by default and available through Storybook’s native Show code or Code panel, including illustrative complex integration snippets; reject standalone Source/pre and custom disclosures. Confirm no component-level Accessibility sections, only concise shared guidance in Foundations/Getting started and essential caller requirements in Usage/ArgTypes. A successful static build alone does not prove these.
+- Tokens: run token validation and build; inspect CSS, JavaScript, JSON, and declaration outputs. Confirm contrast checks and stable names.
+- Shared contracts: typecheck both renderers with their own React type versions; build and inspect declarations and typecheck packed public packages in an isolated consumer with no private workspace dependencies. Verify source barrels, boundaries and duplicated public types.
+- Package metadata or peer ranges: follow `docs/dependency-upgrades.md`. Record the exact selected Node/pnpm and changed pins, approved availability, audited graph and lockfile diff. Install with the frozen lockfile, run full verification, Storybook build, native ESM SSR (`pnpm check:ssr`, included after build in `pnpm verify`) and affected fixtures. An old installed dependency tree or a different package-manager version does not prove the proposed baseline.
+- Legacy adapter: typecheck and build that lane, then run its fixture. A modern Storybook pass does not certify another lane.
+- Public API: after building, run `pnpm check:public-api`. Every newly added renderer entity must be classified in the API policy; the check rejects missing or unintended exports in source, declarations and bundles. Native ESM runtime loading applies to Modern; Legacy verifies the ESM export set and CommonJS runtime. This does not certify native Node ESM for MUI 4.
+- Source layout: verify matching entity folders, exactly one named library entity implementation and one entity-level index.ts barrel, import/re-export-only indexes at every source level, colocated tests, and root-source exceptions with `pnpm check:boundaries`. After moving modules, run typechecks, tests, builds, packaged declaration checks, and Storybook. Keep public imports unchanged.
+- Documentation-only changes: run formatting and link/path checks where available.
+
+Report exactly what passed, failed, or was not run. Do not weaken lint, type, security, or test rules to make verification pass.
+===== END FILE: docs/skills-copy/change-verification/SKILL.md =====
+
+===== BEGIN FILE: legacy/components/src/accordion/index.ts =====
+export { Accordion } from './accordion';
+export type { AccordionProps, AccordionItem, AccordionType } from './accordion';
+===== END FILE: legacy/components/src/accordion/index.ts =====
+
+===== BEGIN FILE: legacy/components/src/disclosure/index.ts =====
+export { Disclosure } from './disclosure';
+export type { DisclosureProps, DisclosureHeadingLevel } from './disclosure';
+===== END FILE: legacy/components/src/disclosure/index.ts =====
+
+===== BEGIN FILE: legacy/components/src/index.ts =====
+export {
+  Button,
+  type ButtonProps,
+  type ButtonSize,
+  type ButtonTone,
+  type ButtonVariant,
+} from './button';
+export { MenoraProvider, type Direction, type MenoraProviderProps } from './provider';
+export {
+  CheckIcon,
+  CloseIcon,
+  SearchIcon,
+  WarningIcon,
+  type IconProps,
+  type IconSize,
+  type IconTone,
+} from './icon';
+export {
+  IconButton,
+  type IconButtonProps,
+  type IconButtonSize,
+  type IconButtonTone,
+} from './icon-button';
+export { Input, type InputProps, type InputSize, type InputType } from './input';
+export { Avatar, type AvatarProps, type AvatarSize, type AvatarFallback } from './avatar';
+export { Badge, type BadgeProps, type BadgeTone } from './badge';
+export { Checkbox, type CheckboxProps } from './checkbox';
+export { Radio, type RadioProps } from './radio';
+export { Switch, type SwitchProps } from './switch';
+export { Logo, type LogoProps, type LogoSize } from './logo';
+export { Illustration, type IllustrationProps, type IllustrationSize } from './illustration';
+export { RadioGroup, type RadioGroupProps, type RadioGroupOption } from './radio-group';
+export { TextField, type TextFieldProps } from './text-field';
+export { SearchField, type SearchFieldProps } from './search-field';
+export { MenuIcon, ChevronIcon } from './icon';
+export * from './list-item';
+export * from './list';
+export * from './tab';
+export * from './tooltip';
+export * from './nav-item';
+export * from './loader';
+export * from './skeleton';
+export * from './table-cell-content';
+export * from './table-toolbar';
+
+export { Disclosure, type DisclosureProps, type DisclosureHeadingLevel } from './disclosure';
+export * from './accordion';
+===== END FILE: legacy/components/src/index.ts =====
+
+===== BEGIN FILE: scripts/public-api-policy.json =====
+{
+  "shared": {
+    "accordion": ["Accordion"],
+    "avatar": ["Avatar"],
+    "badge": ["Badge"],
+    "button": ["Button"],
+    "checkbox": ["Checkbox"],
+    "disclosure": ["Disclosure"],
+    "icon": ["CheckIcon", "ChevronIcon", "CloseIcon", "MenuIcon", "SearchIcon", "WarningIcon"],
+    "icon-button": ["IconButton"],
+    "illustration": ["Illustration"],
+    "input": ["Input"],
+    "list": ["List"],
+    "list-item": ["ListItem", "ListItemContent"],
+    "loader": ["Loader"],
+    "logo": ["Logo"],
+    "nav-item": ["NavItem"],
+    "provider": ["MenoraProvider"],
+    "radio": ["Radio"],
+    "radio-group": ["RadioGroup"],
+    "search-field": ["SearchField"],
+    "skeleton": ["Skeleton"],
+    "switch": ["Switch"],
+    "tab": ["Tab"],
+    "table-cell-content": ["TableCellContent"],
+    "table-toolbar": ["TableToolbar"],
+    "text-field": ["TextField"],
+    "tooltip": ["Tooltip"]
   },
-  argTypes: {
-    type: { control: 'inline-radio', options: ['single', 'multiple'] },
-    items: { control: 'object' },
-    defaultValue: { control: 'object' },
-    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
-    value: { control: false },
+  "modernOnly": {
+    "autocomplete": ["Autocomplete"],
+    "card": ["Card"],
+    "data-table": ["DataTable"],
+    "dialog": ["Dialog"],
+    "drawer": ["Drawer"],
+    "header": ["Header"],
+    "menu": ["Menu", "MenuItem", "MenuPopover", "MenuSeparator"],
+    "nested-list": ["NestedList"],
+    "pagination": ["Pagination"],
+    "select": ["Select"],
+    "sidebar": ["Sidebar"],
+    "tabs": ["Tabs"]
   },
-  parameters: { layout: 'padded' },
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Accordion',
-  render: (args: AccordionProps) => <Accordion {...args} />,
-});
-
-export const SingleInteraction = meta.story({
-  name: 'Single selection',
-  tags: ['dev', '!autodocs'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Payment details' }));
-    await expect(canvas.getByRole('button', { name: 'Personal details' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await expect(canvas.getByRole('button', { name: 'Payment details' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+  "privateEntities": {
+    "modern": ["choice-control", "choice-field", "field-chrome", "modal-surface"],
+    "legacy": ["choice-control", "field-chrome"]
   },
-});
-===== END FILE: apps/storybook/src/accordion/accordion.stories.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/autocomplete/autocomplete.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-
-import { IsolatedStory } from '../shared/isolated-story';
-import { AutocompleteDocumentation } from './autocomplete-docs';
-import * as Stories from './autocomplete.stories';
-
-<Meta of={Stories} />
-
-<AutocompleteDocumentation
-  expanded={<IsolatedStory of={Stories.Expanded} height={340} />}
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
->
-  <div className="component-docs__workbench">
-    <Canvas layout="centered" meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</AutocompleteDocumentation>
-===== END FILE: apps/storybook/src/autocomplete/autocomplete.mdx =====
-
-===== BEGIN FILE: apps/storybook/src/autocomplete/autocomplete.stories.tsx =====
-import { Autocomplete } from '@menora-ui/components';
-import { expect, fn, userEvent, within } from 'storybook/test';
-
-import preview from '../../.storybook/preview';
-
-const options = [
-  { value: 'health', label: 'Health insurance' },
-  { value: 'car', label: 'Car insurance' },
-  { value: 'life', label: 'Life insurance', disabled: true },
-];
-
-const meta = preview.meta({
-  component: Autocomplete,
-  title: 'Molecules/Autocomplete',
-  args: {
-    id: 'autocomplete-playground',
-    label: 'Insurance type',
-    options,
-    onValueChange: fn(),
-    description: 'Find an insurance product',
-  },
-  argTypes: {
-    size: { control: 'inline-radio', options: ['small', 'medium', 'large'] },
-    options: { control: 'object' },
-    disabled: { control: 'boolean' },
-    label: { control: 'text' },
-    description: { control: 'text' },
-    error: { control: 'text' },
-    placeholder: { control: 'text' },
-    value: { control: false },
-  },
-});
-
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Autocomplete',
-});
-export const KeyboardInteraction = meta.story({
-  name: 'Filter, select and restore',
-  tags: ['dev', '!autodocs'],
-  args: { onValueChange: fn() },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    const input = canvas.getByRole('combobox', { name: 'Insurance type' });
-    await userEvent.type(input, 'car');
-    await expect(canvas.getByRole('option', { name: 'Car insurance' })).toBeVisible();
-    await expect(
-      canvas.queryByRole('option', { name: 'Health insurance' }),
-    ).not.toBeInTheDocument();
-    await userEvent.keyboard('{ArrowDown}{Enter}');
-    await expect(input).toHaveValue('Car insurance');
-    await expect(args.onValueChange).toHaveBeenCalledWith('car');
-    await userEvent.type(input, 'zzz');
-    await expect(canvas.getByRole('status')).toHaveTextContent('No results');
-    await userEvent.keyboard('{Escape}');
-    await expect(input).toHaveValue('Car insurance');
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
-    await expect(input).toHaveValue('');
-    await expect(input).toHaveFocus();
-  },
-});
-export const Expanded = meta.story({
-  tags: ['!dev'],
-  name: 'Expanded options',
-  parameters: { layout: 'padded', controls: { disable: true } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole('combobox', { name: 'Insurance type' }), 'insurance');
-    await expect(canvas.getByRole('listbox')).toBeVisible();
-  },
-});
-===== END FILE: apps/storybook/src/autocomplete/autocomplete.stories.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/card/card.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { CardDocumentation } from './card-docs';
-import * as Stories from './card.stories';
-
-<Meta of={Stories} />
-
-<CardDocumentation
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
-  examples={
-    <>
-      <h3>Multiple selection</h3>
-      <Canvas meta={Stories} of={Stories.WithAvatarSelectable} sourceState="hidden" />
-      <h3>Single selection</h3>
-      <Canvas meta={Stories} of={Stories.WithRadio} sourceState="hidden" />
-      <h3>Media tones</h3>
-      <Canvas meta={Stories} of={Stories.MediaTones} sourceState="hidden" />
-      <h3>Horizontal layout</h3>
-      <Canvas meta={Stories} of={Stories.Horizontal} sourceState="hidden" />
-      <h3>Narrow layout</h3>
-      <Canvas meta={Stories} of={Stories.Narrow} sourceState="hidden" />
-    </>
+  "privateExports": {
+    "button": ["ResolvedButtonState"],
+    "disclosure": ["CollapsePanel", "DisclosureTrigger"]
   }
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</CardDocumentation>
-===== END FILE: apps/storybook/src/card/card.mdx =====
-
-===== BEGIN FILE: apps/storybook/src/card/card.stories.tsx =====
-import { Avatar, Button, Card, Checkbox, Radio, type CardProps } from '@menora-ui/components';
-import { useState } from 'react';
-import preview from '../../.storybook/preview';
-
-const meta = preview.meta({
-  title: 'Molecules/Card',
-  component: Card,
-  args: {
-    title: 'Policy documents',
-    description: 'Review your current coverage.',
-    orientation: 'vertical',
-    tone: 'neutral',
-    headingLevel: 3,
-  },
-  argTypes: {
-    orientation: { control: 'inline-radio', options: ['vertical', 'horizontal'] },
-    tone: { control: 'inline-radio', options: ['neutral', 'primary', 'secondary'] },
-    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
-  },
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  render: (args: CardProps) => <Card {...args} actions={<Button>View documents</Button>} />,
-});
-
-const people = [
-  { name: 'Noam Levi', description: 'Account holder', disabled: false },
-  { name: 'Maya Levi', description: 'Family member', disabled: false },
-  { name: 'Daniel Levi', description: 'Not available', disabled: true },
-];
-
-function SelectablePeople() {
-  const [selected, setSelected] = useState<string[]>(['Maya Levi']);
-  return (
-    <fieldset>
-      <legend>Choose people for the policy review</legend>
-      <p role="status">{selected.length} people selected</p>
-      <div className="component-docs__strip">
-        {people.map(({ name, description, disabled }) => (
-          <Card
-            key={name}
-            title={name}
-            description={description}
-            leading={<Avatar name={name} decorative />}
-          >
-            <Checkbox
-              aria-label={`Select ${name}`}
-              checked={selected.includes(name)}
-              disabled={disabled}
-              onChange={(event) => {
-                const checked = event.currentTarget.checked;
-                setSelected((previous) =>
-                  checked ? [...previous, name] : previous.filter((person) => person !== name),
-                );
-              }}
-            />
-          </Card>
-        ))}
-      </div>
-    </fieldset>
-  );
 }
+===== END FILE: scripts/public-api-policy.json =====
 
-export const WithAvatarSelectable = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: () => <SelectablePeople />,
-});
-export const WithRadio = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: () => (
-    <fieldset>
-      <legend>Choose coverage</legend>
-      <div className="component-docs__strip">
-        <Card title="Car insurance">
-          <Radio aria-label="Choose Car insurance" name="coverage" value="car" defaultChecked />
-        </Card>
-        <Card title="Health insurance">
-          <Radio aria-label="Choose Health insurance" name="coverage" value="health" />
-        </Card>
-      </div>
-    </fieldset>
-  ),
-});
-export const MediaTones = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: () => (
-    <div className="component-docs__strip">
-      {(['primary', 'secondary', 'neutral'] as const).map((tone) => (
-        <Card
-          key={tone}
-          title={tone}
-          tone={tone}
-          media={<Avatar name="Noam Levi" size="large" decorative />}
-        />
-      ))}
-    </div>
-  ),
-});
-
-function HorizontalExample({ narrow = false }: { narrow?: boolean }) {
-  return (
-    <div style={{ inlineSize: narrow ? '320px' : '640px', maxInlineSize: '100%' }}>
-      <Card
-        title="Contact details"
-        description="Keep your account information updated."
-        orientation="horizontal"
-        tone="primary"
-        media={<Avatar name="Noam Levi" size="large" decorative />}
-        actions={<Button>Update details</Button>}
-      />
-    </div>
-  );
-}
-
-export const Horizontal = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: () => <HorizontalExample />,
-});
-export const Narrow = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: () => <HorizontalExample narrow />,
-});
-===== END FILE: apps/storybook/src/card/card.stories.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/data-table/data-table.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-
-import { DataTableDocumentation } from './data-table-docs';
-import { DocsSection } from '../shared/component-docs';
-import * as Stories from './data-table.stories';
-
-<Meta of={Stories} />
-
-<DataTableDocumentation api={<ArgTypes of={Stories.Default} exclude={['key']} />}>
-  <DocsSection title="Playground">
-    <div className="component-docs__workbench">
-      <Canvas layout="padded" meta={Stories} of={Stories.Default} sourceState="hidden" />
-      <Controls
-        of={Stories.Default}
-        include={['label', 'density', 'loading', 'emptyLabel', 'loadingLabel']}
-      />
-    </div>
-  </DocsSection>
-  <DocsSection title="Search, filter & selection">
-    <p>
-      Search with the shared TableToolbar and select policies with their checkboxes. The Active only
-      action changes the application-provided rows while DataTable continues to own client search,
-      sorting and paging.
-    </p>
-    <Canvas of={Stories.WithSearchAndSelection} sourceState="hidden" />
-  </DocsSection>
-  <DocsSection title="Compact density">
-    <p>Use compact spacing for denser records; column meaning and controls remain unchanged.</p>
-    <Canvas of={Stories.Compact} sourceState="hidden" />
-  </DocsSection>
-  <DocsSection title="Empty and loading">
-    <h3>Empty</h3>
-    <Canvas of={Stories.Empty} sourceState="hidden" />
-    <h3>Initial loading</h3>
-    <Canvas of={Stories.InitialLoading} sourceState="hidden" />
-    <h3>Refreshing existing records</h3>
-    <Canvas of={Stories.Refreshing} sourceState="hidden" />
-  </DocsSection>
-  <DocsSection title="Responsive layout">
-    <p>
-      A narrow example of the same table. Scroll within the table rather than hiding columns.
-      Pagination remains available below it.
-    </p>
-    <Canvas of={Stories.Narrow} sourceState="hidden" />
-  </DocsSection>
-  <DocsSection title="Externally managed data">
-    <p>
-      A deterministic example of an application supplying a page and total count; no live API or
-      network request is involved.
-    </p>
-    <Canvas of={Stories.ServerMode} sourceState="hidden" />
-  </DocsSection>
-</DataTableDocumentation>
-===== END FILE: apps/storybook/src/data-table/data-table.mdx =====
-
-===== BEGIN FILE: apps/storybook/src/dialog/dialog.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { IsolatedStory } from '../shared/isolated-story';
-import { DialogDocumentation } from './dialog-docs';
-import * as Stories from './dialog.stories';
-
-<Meta of={Stories} />
-
-<DialogDocumentation
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
-  examples={
-    <>
-      <IsolatedStory of={Stories.Destructive} height={400} />
-      <IsolatedStory of={Stories.WithAForm} height={440} />
-    </>
-  }
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</DialogDocumentation>
-===== END FILE: apps/storybook/src/dialog/dialog.mdx =====

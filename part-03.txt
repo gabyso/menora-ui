@@ -1,345 +1,271 @@
-MENORA UI | R1 MISSING FILES TO R3 | PART 03/04
+MENORA UI | R3 TO R4 | PART 03/04
 
 Paths are relative to the project root. Replace or create each file with the exact content between the markers.
 
-===== BEGIN FILE: apps/storybook/src/menu/menu.stories.tsx =====
-import {
-  Menu,
-  MenuItem,
-  MenuSeparator,
-  MenuPopover,
-  Button,
-  CheckIcon,
-  type MenuProps,
-} from '@menora-ui/components';
-import { fn, expect, userEvent, within } from 'storybook/test';
-import preview from '../../.storybook/preview';
+===== BEGIN FILE: .changeset/legacy-disclosure.md =====
+---
+'@menora-ui/components-legacy': minor
+---
 
-const meta = preview.meta({
-  title: 'Molecules/Menu',
-  component: Menu,
-  args: {
-    'aria-label': 'Account actions',
-    children: (
-      <>
-        <MenuItem label="View documents" onSelect={fn()} />
-        <MenuItem label="Unavailable" disabled />
-        <MenuItem label="Edit details" />
-        <MenuSeparator />
-        <MenuItem tone="danger" label="Remove access" />
-      </>
-    ),
-  },
-  argTypes: { 'aria-label': { control: 'text' }, children: { control: false } },
-  parameters: { layout: 'padded' },
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Menu',
-  render: (args: MenuProps) => <Menu {...args} />,
-});
+Add Disclosure and Accordion to the MUI 4 renderer using shared props, defaults and styles. Generate panel IDs after mount for React 16/17 hydration. Export the shared Direction type from the Legacy provider.
+===== END FILE: .changeset/legacy-disclosure.md =====
 
-export const WithTrigger = meta.story({
-  tags: ['!dev'],
-  name: 'Expanded menu',
-  parameters: { layout: 'padded', controls: { disable: true } },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
-    await expect(await within(canvasElement.ownerDocument.body).findByRole('menu')).toBeVisible();
-  },
-  render: () => (
-    <MenuPopover label="Account actions" trigger={<Button>Actions</Button>}>
-      <MenuItem
-        label="View documents"
-        icon={<CheckIcon size="small" />}
-        description="Open your document library"
-      />
-      <MenuItem label="Edit details" />
-      <MenuItem label="Unavailable" disabled />
-      <MenuSeparator />
-      <MenuItem tone="danger" label="Remove access" />
-    </MenuPopover>
-  ),
-});
-export const KeyboardInteraction = meta.story({
-  name: 'Keyboard navigation',
-  tags: ['dev', '!autodocs'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    canvas.getByRole('menu').focus();
-    await expect(canvas.getByRole('menuitem', { name: 'View documents' })).toHaveFocus();
-    await userEvent.keyboard('{ArrowDown}');
-    await expect(canvas.getByRole('menuitem', { name: 'Edit details' })).toHaveFocus();
-  },
-});
-===== END FILE: apps/storybook/src/menu/menu.stories.tsx =====
+===== BEGIN FILE: AGENTS.md =====
+# Menora UI agent guide
 
-===== BEGIN FILE: apps/storybook/src/nav-item/nav-item.stories.tsx =====
-import { NavItem, CheckIcon, type NavItemProps } from '@menora-ui/components';
-import { expect, within } from 'storybook/test';
-import preview from '../../.storybook/preview';
+This workspace is a regulated-company design system. Prefer explicit compatibility evidence, accessibility, security, and small public APIs over clever abstractions.
 
-const meta = preview.meta({
-  title: 'Molecules/NavItem',
-  component: NavItem,
-  args: {
-    label: 'Payments',
-    icon: <CheckIcon />,
-    active: true,
-    disabled: false,
-    collapsed: false,
-    count: 3,
-  },
-  argTypes: {
-    label: { control: 'text' },
-    active: { control: 'boolean' },
-    collapsed: { control: 'boolean' },
-    disabled: { control: 'boolean' },
-    icon: { control: false },
-    count: { control: 'number' },
-    tooltipSide: { control: 'inline-radio', options: ['left', 'right'] },
-  },
-  parameters: { layout: 'padded' },
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'NavItem',
-  render: (args: NavItemProps) => (
-    <div style={{ width: 240, maxWidth: '100%' }}>
-      <NavItem {...args} />
-    </div>
-  ),
-});
+## Maintaining skills
 
-export const CurrentPage = meta.story({
-  name: 'Current page semantics',
-  tags: ['dev', '!autodocs'],
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /Payments/ })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-  },
-});
-===== END FILE: apps/storybook/src/nav-item/nav-item.stories.tsx =====
+- Maintain the complete editable skill folders in `docs/skills-copy/`. When a workflow changes, edit its copy there, including any metadata or supporting resources. Keep architecture guidance in this file and developer documentation consistent.
+- Read the applicable active skill for executing a task. Also consult its maintained copy when available, since the user may not yet have published the latest revision. Follow the updated project decisions in this guide when old skill wording conflicts.
+- Report changed skill folders and leave publication into `.agents/skills/` to the user. Do not write or automatically synchronize the active skill directory. See `docs/skills-maintenance.md` for the manual copy workflow.
 
-===== BEGIN FILE: apps/storybook/src/select/select.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+## Required workflows
 
-import { IsolatedStory } from '../shared/isolated-story';
-import { SelectDocumentation } from './select-docs';
-import * as Stories from './select.stories';
+- Invoke `$component-workflow` before adding a public component or materially changing its props, behavior, styling, accessibility, or stories.
+- Invoke `$compatibility-review` before changing public APIs, exports, peer ranges, build targets, tokens, or supported runtimes.
+- Invoke `$next-compatibility-review` before changing Next.js entry points, SSR styling, client boundaries, or router integration.
+- Invoke `$security-review` for dependency, release, HTML/URL, SSR serialization, or other security-sensitive changes.
+- Invoke `$accessibility-review` when adding or auditing interactive behavior, focus management, forms, overlays, or visual states.
+- Invoke `$change-verification` after changing runtime code, tests, Storybook, tokens, package metadata, or build configuration.
 
-<Meta of={Stories} />
+## Architecture
 
-<SelectDocumentation
-  expanded={<IsolatedStory of={Stories.Expanded} height={300} />}
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
->
-  <div className="component-docs__workbench">
-    <Canvas layout="centered" meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</SelectDocumentation>
-===== END FILE: apps/storybook/src/select/select.mdx =====
+The shared React contract decision below supersedes older wording in the active repository skills. The maintained skill source is `docs/skills-copy/`; the user publishes copies to `.agents/skills/`.
 
-===== BEGIN FILE: apps/storybook/src/select/select.stories.tsx =====
-import { Select } from '@menora-ui/components';
-import { expect, fn, userEvent, within } from 'storybook/test';
+- `contracts` is private and shared by all React renderers. It may import React and DOM types using type-only imports; it must not import React at runtime, MUI, JSS, Emotion or a renderer package. `behaviors` and `styles` use only the shared types needed for pure logic and visual decisions, and must not import React or MUI directly. `tokens` remains platform neutral and public.
+- Define every shared public component props type, including React children, event handlers, sizes, tones and variants, once in `contracts`. Renderers import and re-export those exact types. Keep component rendering, hooks, refs and MUI-version mappings local. Never add parallel public props interfaces in renderer packages.
+- Define default values and derived interaction state in `behaviors`. Keep shared content, loading-indicator and state styles in `styles`; reuse common rules when the design intent is identical.
+- Check shared contracts against each lane’s own React type version. Public renderer declarations must be installable without private workspace packages. The renderer build embeds generated contract declarations in its distribution; never hand-maintain copies of those types.
+- Preserve the existing Menora brand color palette and semantic color aliases. Derive reviewed overlay/shadow alpha effects from an approved palette reference at token build time; never duplicate its RGB channels or hand-edit built tokens. Use existing accessible color tokens for each foreground/background combination; do not add new colors or silently change approved values to match a handoff. If no existing combination meets accessibility and design intent, raise the conflict for owner approval.
+- Keep shared visual decisions for Modern and Legacy in the private `@menora-ui/styles` package. It may use semantic tokens and shared CSS objects compatible with both Emotion and JSS. Keep renderer-specific adapters in their respective renderers.
+- When changing Button or IconButton appearance, update the shared style module and verify both renderers, including focus, disabled, hover, RTL and reduced motion. Do not duplicate shared style maps.
+- `components` and `legacy/components` are leaf renderers. No renderer may import another renderer.
+- For Modern, use named imports from `@mui/material` for MUI 5 native ESM compatibility. Keep Emotion cache external and verify the built ESM entry in Node SSR. ESLint rejects deep MUI imports in the Modern renderer; `pnpm check:ssr` runs after build as part of `pnpm verify`.
+- New features start in `components`. MUI 5 is proven with a consumer fixture, not a duplicated renderer. MUI 4 remains an explicit legacy adapter.
+- Use Atomic Design as a composition model, not as the public package or import structure: `primitives` (atoms) compose into `composites` (molecules), which compose into reusable `patterns` (organisms).
+- Labels are native HTML semantics owned by the field or choice composition, never a standalone public Menora Label component. Share field-label visuals without publishing a replacement atom.
+- A molecule must compose existing Menora atoms. Identify and implement any missing atoms before creating the molecule; do not build a standalone TextField that duplicates Input or field-message presentation. Classify by the actual public responsibility and concrete dependencies, not by handoff labels or visual size. An atom may have passive content slots but must not own a second independent control, field-message layout or linked popup/panel composition. Record prerequisites and the Storybook category before coding; review conflicts with the owner. Reuse established smaller compositions rather than duplicating their atoms or behavior.
+- Logo and Illustration use approved consumer-provided image assets; never publish unapproved brand graphics or accept raw executable markup.
+- Keep templates and pages in consuming applications. A pattern belongs in the design system only after it is domain-light, reusable across products, and reviewed as a stable public API.
+- For ordinary paged records, compose DataTable from native semantic Material Table primitives and existing Menora atoms/molecules. Keep client transformations pure and server data externally controlled; do not reprocess a supplied server page. Advanced grid features are a separate future decision requiring compatibility and dependency approval.
+- Complex components must separate their public contract, pure behavior, renderer orchestration, and private slots. Do not expose private slots or raw MUI props merely to make composition convenient.
+- Organize every project by entity: each component or cohesive capability owns a kebab-case directory directly under `src/`. Use the same entity name across contracts, behaviors, styles, modern, legacy, and Storybook. Use a descriptive primary implementation name matching the entity: `button.tsx`, `button.contract.ts`, `button.behavior.ts` or `button.styles.ts` according to the layer, with matching test suffixes. Each library entity has one `index.ts` barrel alongside its named implementation. Never put implementation code in a barrel. Distinct file names remain identifiable in editor tabs and allow shared files to move into the modern entity folder without name collisions after Legacy retirement. Co-locate descriptively named tests and supporting modules. Keep cross-entity tests and setup in `testing/`, and genuine shared capabilities in a specifically named folder. Do not create generic utility folders or unnecessary nested barrels. Only package entry barrels, application bootstrap entries, and explicitly documented build inputs may remain at the root of `src/`. See `docs/component-architecture.md`.
+- All source `index.ts` files (and any configured root `src/index.tsx`) are import/re-export-only barrels. Import across entities using their directory, for example `./button` or `../provider`; import sibling implementation modules directly within an entity to avoid barrel cycles. Use deliberate named value and type exports and preserve public imports from the package root. Keep tool-discovered stories, MDX, shared test infrastructure and generated inputs under their required names.
+- Component Storybook documentation follows the IconButton structure and the Input reference for richer control documentation: a CSF4 `<entity>.stories.tsx`, `<entity>.mdx` and `<entity>-docs.tsx` reusing DocsPage, DocsSection, Example, StateMatrix when useful, and shared documentation CSS. Separate the playground (typed args, Canvas and Controls, no automatic `play` mutations) from named interaction-test stories. ESLint rejects `play` on the CSF4 `Default` export. Use the Storybook-local `defaultSummary` helper to replace unreadable bundled default expressions with the actual public defaults. Organize visual examples around developer decisions: meaningful public props, appearance variants, sizes, composition, and persistent semantic states. Do not create a gallery for behavior-only props or content differences that do not clarify appearance; cover these in Usage and the public API. Storybook has one global layout direction, selected through its native toolbar; RTL is the initial default. All Canvas and Docs examples follow that global. Use attached MDX and scope `!dev` to the Default playground story, not the CSF meta. Do not add direction-only stories, story-level direction overrides, duplicate RTL/LTR examples, or dir/inputDir playground controls. Preserve the public direction API and demonstrate independent value or writing-script direction only when functionally necessary. Do not create Default/Hover/Pressed/Focus galleries or simulate transient CSS states; the Playground demonstrates those naturally and dedicated interaction tests verify behavior. Show consequential semantic states immediately using real public props, such as Button loading (busy), disabled or read-only fields, validation feedback, selection, empty results, and open overlays when relevant. Omit default or disabled specimens when they add no information beyond the Playground. Open overlay specimens must render in isolated story previews with the current toolbar direction. Never duplicate renderer styles or add production props for documentation. Keep Usage short and focused on caller-owned decisions and composition; document the public API. Centralize common accessibility guidance in Foundations/Getting started; do not repeat a per-component Accessibility section. Keep component-specific caller requirements in Usage or ArgTypes and retain dedicated accessibility and interaction tests. Show code only on demand through Storybook’s native Canvas Show code or native Code panel (sourceState hidden). Do not render standalone Source/pre blocks or custom code disclosures. Use actual story-generated source by default and explicit docs.source.code for illustrative integration recipes when a wrapper hides the public API. Keep atom pages focused on the atom; do not turn them into molecules. See `docs/component-architecture.md`.
+- Do not create a generic `utils` package. Co-locate helpers until at least two packages need a stable, platform-neutral API.
+- Every disabled control and its disabled field or choice label uses the shared `disabledCursorStyles` (`cursor: not-allowed`) from `styles/src/control-state`, including native input slots. For native disabled buttons use `disabledNativeButtonStyles` to restore hit testing only for the cursor while retaining native disabled semantics; exclude disabled controls from hover/active styles. Never use this pointer-event override for ARIA-only disabled controls. Read-only controls remain distinct from disabled.
+- Treat RTL, keyboard access, focus visibility, responsive layouts, and reduced motion as product requirements.
 
-import preview from '../../.storybook/preview';
+## Compatibility and security
 
-const options = [
-  { value: 'health', label: 'Health insurance', description: 'Medical expenses' },
-  { value: 'car', label: 'Car insurance' },
-  { value: 'life', label: 'Life insurance', disabled: true },
+- `supported` means the exact matrix combination is installed, typechecked, built, and behavior-tested. Otherwise label it `candidate` or `unverified`.
+- Never add secrets, internal repository paths, customer data, or production endpoints.
+- Keep dependencies exact and update the lockfile through pnpm. Do not bypass release-age, provenance, build-script, lint, or type checks.
+- Treat the approved work toolchain as a moving reference, not a permanent version ceiling. Follow [dependency and toolchain review](docs/dependency-upgrades.md) monthly, for dependency/build changes, and for relevant security advisories. Check installed/declared versions, official release/support/advisory information and availability in the approved registry. Propose exact upgrades with evidence and obtain approval before changing pins; never downgrade security fixes or bypass security controls to match an observed environment.
+- Only `@menora-ui/components` and `@menora-ui/tokens` are primary public APIs. `@menora-ui/components-legacy` is a temporary migration artifact.
+- Register every new renderer entity in `scripts/public-api-policy.json` as shared, modern-only, or private. Export every approved public value and shared contract type through its entity barrel and package root; never export internal slots or helpers. Run `pnpm check:public-api` after building. The check derives public types from the shared contracts and validates source, emitted declarations, and both bundle export sets.
+- Add a Changeset for public package changes.
+
+## Commands
+
+- `pnpm verify` — complete verification
+- `pnpm storybook` — local documentation
+- `pnpm changeset` — record a public change
+
+- Storybook: use one Playground per component. Keep visual comparisons or meaningful composition scenarios in attached Docs; tag Docs-only Canvas/isolated reference stories `!dev` individually. Keep full named interaction-test stories separate and visible. Avoid duplicating a Docs gallery as standalone presets. Foundation showcases and realistic product Examples may remain standalone.
+===== END FILE: AGENTS.md =====
+
+===== BEGIN FILE: docs/compatibility.md =====
+# Compatibility policy
+
+A permissive peer range is an installation contract, not evidence of support. A row becomes `supported` only after the exact combination is installed, typechecked, production-built, behavior-tested, and reviewed in representative RTL and LTR rendering.
+
+## Matrix
+
+| Lane         | React       | Renderer       | Framework / bundler                              | Status          | Required proof                                                                         |
+| ------------ | ----------- | -------------- | ------------------------------------------------ | --------------- | -------------------------------------------------------------------------------------- |
+| Primary      | 19.3        | MUI 9.6        | Vite 8 / modern Webpack                          | Candidate       | Current unit, type, build, Storybook, RTL/LTR and accessibility evidence               |
+| Shared MUI 5 | 18.2        | MUI 5.18       | Vite fixture; Next fixture planned               | Candidate       | Packaged type/build and semantic tests pass; visual and Next proof remain              |
+| MUI 6–8      | Unspecified | MUI 6, 7, or 8 | Unspecified                                      | Unverified      | Add exact fixtures only when an application requires the combination                   |
+| Legacy       | 16.14 or 17 | MUI 4.12       | Pages Router / Webpack 4 cohort                  | Candidate       | Exact legacy app fixture, SSR/JSS collection, behavior, RTL/LTR and security exception |
+| Modern Next  | 18 or 19    | MUI 5 or 9     | App Router and Pages Router are separate targets | Planned fixture | Production build, SSR, streaming where applicable, hydration and navigation            |
+
+The primary package peer range accepts MUI `>=5.15.0 <10`, React `>=18.2.0 <20`, and Emotion 11. That range allows fixtures to install; it does not certify every version inside it.
+
+## Explicit non-claims
+
+- MUI 5 and MUI 9 share one source implementation. They are still tested as separate runtime combinations.
+- MUI 3 is not a direct target. Move those applications to the MUI 4 adapter or keep an application-local facade during migration.
+- React 18 with MUI 4 appears in inventory but is not an upstream-supported combination and is not certified here.
+- Webpack 4 is a legacy-only target unless an independently validated transpiled distribution proves otherwise.
+- Next.js support is router- and version-specific. Storybook or a client-only Vite build does not prove SSR or hydration.
+
+## Shared React declarations
+
+Each renderer must typecheck shared contracts using its local React type version. The shared contracts package contains type-only imports from React and must not import React at runtime. Packed renderer declarations must also typecheck in isolated consumers with their own React types and no private Menora dependencies. A permissive React peer range alone is insufficient evidence.
+
+## Compatibility dimensions
+
+Every support decision records:
+
+1. Source API compatibility.
+2. Type declaration compatibility, including absence of MUI and private-package leaks.
+3. Runtime, Node, framework, and bundler compatibility.
+4. SSR, streaming, hydration, and CSS insertion where applicable.
+5. Visual, RTL, keyboard, screen-reader, focus, zoom, and reduced-motion behavior.
+6. Security ownership, vendor support, exceptions, and migration/end-of-life path.
+
+### Emotion RTL compatibility
+
+Keep Stylis aligned with the exact version used by Emotion cache (currently 4.2.0 for @emotion/cache 11.14.0). Mixing Stylis AST versions can fail during server rendering of prefixed selectors such as `::placeholder`. The native ESM MUI 5 SSR check includes Input and exercises both directions. Re-run it when updating Emotion, Stylis, or the RTL plugin.
+
+## Next.js 12 Pages Router regression guard
+
+The work POC exposed `ERR_UNSUPPORTED_DIR_IMPORT` when a built ESM package imported MUI 5 directory entry points. The Modern renderer uses named exports from `@mui/material`, keeps the MUI/React/Emotion peers and `@emotion/cache` external, and declares the cache as a regular runtime dependency. The legacy renderer continues to use its separate MUI 4 adapter. Do not change those decisions to fix a consumer-specific problem.
+
+After building, run `pnpm check:ssr`. The MUI 5 fixture loads the actual ESM output in Node with React 18.2 and MUI 5.18, checks native markup and Emotion style insertion in RTL and LTR, and includes Button, Input, native label association, and representative Card, Avatar, Badge, TextField, SearchField, RadioGroup, Tabs, feedback and DataTable compositions. ESLint rejects deep MUI imports in the modern renderer. The verification command runs the SSR check after the build.
+
+This is regression coverage for the observed native ESM failure, **not** an exact Next.js 12 Pages Router production or hydration fixture. Record the exact Next/React/MUI/Node versions from the work consumer, and verify its production build, SSR style collection, hydration, navigation and interactions before marking that lane supported. The corporate registry clean install and production Next.js 12 consumer verification remain outstanding.
+
+Component availability is documented in the [design handoff coverage](design-handoff/README.md#implementation-coverage). Modern-only components are not exported from the Legacy package; do not infer component API parity from the peer dependency ranges.
+
+## Public API completeness
+
+The approved lane and runtime export inventory is `scripts/public-api-policy.json`. `pnpm check:public-api` compares both source entry APIs and built declarations with shared contracts, validates the generated ESM export sets and loads both CommonJS entries and the Modern native ESM entry. The Modern CommonJS entry normalizes the external Emotion cache factory. Legacy supports bundler-based ESM as a candidate; native Node ESM cannot resolve MUI 4 directory entry points and is not a claimed target. Disclosure and Accordion now have explicit Legacy adapters; server markup tests do not certify hydration or browser parity in a real Next consumer.
+
+## Native data table
+
+The shared Modern renderer provides Pagination and DataTable on Material Table primitives, including the MUI 5 fixture. Legacy has Loader, Skeleton, TableCellContent and TableToolbar but no public Pagination or DataTable in this release. Advanced MUI X Grid is deferred to future evaluation, not a dependency or current runtime guarantee. See [Delta v2](design-handoff/delta-v2.md).
+===== END FILE: docs/compatibility.md =====
+
+===== BEGIN FILE: legacy/components/src/accordion/accordion.test.tsx =====
+import * as React from 'react';
+import { renderToString } from 'react-dom/server';
+import { expect, it } from 'vitest';
+import { Accordion, type AccordionItem } from '../index';
+
+const items: AccordionItem[] = [
+  { value: 'a', title: 'First', content: 'First panel' },
+  { value: 'b', title: 'Second', content: 'Second panel', disabled: true },
 ];
 
-const meta = preview.meta({
-  component: Select,
-  title: 'Molecules/Select',
-  args: { id: 'select-playground', label: 'Insurance type', options, onValueChange: fn() },
-  argTypes: {
-    size: { control: 'inline-radio', options: ['small', 'medium', 'large'] },
-    options: { control: 'object' },
-    disabled: { control: 'boolean' },
-    label: { control: 'text' },
-    placeholder: { control: 'text' },
-    value: { control: false },
-  },
+it('uses the shared single mode and preserves native disclosure semantics in SSR', () => {
+  const markup = renderToString(<Accordion items={items} defaultValue={['a', 'b']} dir="rtl" />);
+  expect(markup).toContain('dir="rtl"');
+  expect(markup.match(/aria-expanded="true"/g)).toHaveLength(1);
+  expect(markup.match(/aria-expanded="false"/g)).toHaveLength(1);
+  expect(markup).toContain('disabled=""');
+  expect(markup).toContain('hidden=""');
 });
 
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Select',
+it('supports externally controlled multiple mode', () => {
+  const markup = renderToString(<Accordion items={items} type="multiple" value={['a', 'b']} />);
+  expect(markup.match(/aria-expanded="true"/g)).toHaveLength(2);
+  expect(markup).not.toContain('hidden=""');
 });
-export const KeyboardInteraction = meta.story({
-  tags: ['dev', '!autodocs'],
-  name: 'Open and select',
-  args: { onValueChange: fn() },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    const trigger = canvas.getByRole('combobox', { name: 'Insurance type' });
-    await userEvent.click(trigger);
-    await expect(canvas.getByRole('listbox')).toBeVisible();
-    await userEvent.click(
-      canvas.getByRole('option', { name: 'Health insurance Medical expenses' }),
-    );
-    await expect(trigger).toHaveTextContent('Health insurance');
-    await expect(args.onValueChange).toHaveBeenCalledWith('health');
-    await userEvent.click(trigger);
-    await userEvent.keyboard('{Escape}');
-    await expect(trigger).toHaveFocus();
-    await expect(canvas.queryByRole('listbox')).not.toBeInTheDocument();
-  },
-});
-export const Expanded = meta.story({
-  tags: ['!dev'],
-  name: 'Expanded options',
-  parameters: { layout: 'padded', controls: { disable: true } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('combobox', { name: 'Insurance type' }));
-    await expect(canvas.getByRole('listbox')).toBeVisible();
-  },
-});
-===== END FILE: apps/storybook/src/select/select.stories.tsx =====
+===== END FILE: legacy/components/src/accordion/accordion.test.tsx =====
 
-===== BEGIN FILE: apps/storybook/src/shared/isolated-story.tsx =====
-import { useOf, type Of } from '@storybook/addon-docs/blocks';
-import { createContext, useContext } from 'react';
-import type { Direction } from '@menora-ui/components';
-
-export const DocsDirectionContext = createContext<Direction>('rtl');
-
-interface IsolatedStoryProps {
-  of: Of;
-  height: number;
-  label?: string;
-}
-
-/**
- * Use Storybook's real story iframe for open overlays. Unlike inline stories,
- * these cannot trap focus, dismiss another specimen or cover the Docs page.
- * Storybook's stock non-inline Story omits globals from its iframe URL, so
- * forward the single current toolbar direction to the official preview route.
- */
-export function IsolatedStory({ of, height, label }: IsolatedStoryProps) {
-  const { story } = useOf(of, ['story']);
-  const direction = useContext(DocsDirectionContext);
-  const query = new URLSearchParams({
-    id: story.id,
-    viewMode: 'story',
-    globals: `direction:${direction}`,
-  });
-
-  return (
-    <figure className="component-docs__isolated-story">
-      <figcaption>{label ?? story.name}</figcaption>
-      <iframe
-        title={label ?? story.name}
-        src={`iframe.html?${query.toString()}`}
-        height={height}
-        loading="lazy"
-      />
-    </figure>
-  );
-}
-===== END FILE: apps/storybook/src/shared/isolated-story.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/sidebar/sidebar.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { IsolatedStory } from '../shared/isolated-story';
-import { SidebarDocumentation } from './sidebar-docs';
-import * as Stories from './sidebar.stories';
-
-<Meta of={Stories} />
-
-<SidebarDocumentation
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
-  examples={
-    <>
-      <h3>Collapsed navigation</h3>
-      <Canvas meta={Stories} of={Stories.IconOnly} sourceState="hidden" />
-      <IsolatedStory of={Stories.InADrawer} height={480} />
-      <h3>Scrollable navigation</h3>
-      <Canvas meta={Stories} of={Stories.ConstrainedHeight} sourceState="hidden" />
-    </>
-  }
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</SidebarDocumentation>
-===== END FILE: apps/storybook/src/sidebar/sidebar.mdx =====
-
-===== BEGIN FILE: apps/storybook/src/sidebar/sidebar.stories.tsx =====
+===== BEGIN FILE: legacy/components/src/disclosure/disclosure.tsx =====
+import type { DisclosureProps } from '@menora-ui/contracts';
+import { disclosureDefaults } from '@menora-ui/behaviors';
 import {
-  Button,
-  Drawer,
-  MenuIcon,
-  SearchIcon,
-  CheckIcon,
-  Sidebar,
-  type SidebarProps,
-} from '@menora-ui/components';
-import { useState } from 'react';
-import preview from '../../.storybook/preview';
-const sections = [
-  {
-    label: 'Account',
-    items: [
-      { value: 'overview', label: 'Overview', icon: <MenuIcon /> },
-      { value: 'policies', label: 'Policies', icon: <CheckIcon />, count: 2 },
-      { value: 'documents', label: 'Documents', icon: <SearchIcon /> },
-    ],
+  collapsePanelStyles,
+  disclosureStyles,
+  disclosureTriggerStyles,
+  expandIconStyles,
+} from '@menora-ui/styles';
+import { makeStyles } from '@material-ui/core/styles';
+import * as React from 'react';
+import { ListItemContent } from '../list-item';
+
+export type { DisclosureProps, DisclosureHeadingLevel } from '@menora-ui/contracts';
+
+const { '@keyframes menora-panel-enter': panelKeyframes, ...panelStyles } = collapsePanelStyles;
+const useStyles = makeStyles({
+  root: disclosureStyles,
+  trigger: disclosureTriggerStyles,
+  expandIcon: expandIconStyles,
+  panel: {
+    ...panelStyles,
+    '&:not([hidden])': {
+      ...panelStyles['&:not([hidden])'],
+      animation: panelStyles['&:not([hidden])'].animation.replace(
+        'menora-panel-enter',
+        '$menora-panel-enter',
+      ),
+    },
   },
-  {
-    label: 'Support',
-    items: [
-      { value: 'requests', label: 'Requests', icon: <MenuIcon /> },
-      { value: 'messages', label: 'Messages', icon: <SearchIcon />, count: 1 },
-    ],
-  },
-];
-const footerItems = [{ value: 'help', label: 'Help and support', icon: <CheckIcon /> }];
-const meta = preview.meta({
-  title: 'Organisms/Sidebar',
-  component: Sidebar,
-  args: {
-    sections,
-    footerItems,
-    brand: 'Account portal',
-    activeValue: 'overview',
-    collapsible: true,
-  },
-  parameters: { layout: 'fullscreen' },
+  '@keyframes menora-panel-enter': panelKeyframes,
 });
-export const Default = meta.story({ tags: ['!dev'] });
-export const IconOnly = meta.story({ tags: ['!dev'], args: { defaultCollapsed: true } });
-function DrawerSample(args: SidebarProps) {
-  const [open, setOpen] = useState(true);
+
+let nextPanelId = 0;
+
+export function Disclosure({
+  title,
+  description,
+  icon,
+  children,
+  open,
+  defaultOpen = disclosureDefaults.defaultOpen,
+  onOpenChange,
+  disabled = disclosureDefaults.disabled,
+  headingLevel = disclosureDefaults.headingLevel,
+}: DisclosureProps) {
+  const classes = useStyles();
+  const [panelId, setPanelId] = React.useState<string>();
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
+  const expanded = open ?? internalOpen;
+  const Heading = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3';
+
+  // React 16 has no useId. Assign the ID after mounting, not during SSR.
+  const panelRef = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element && panelId === undefined) {
+        nextPanelId += 1;
+        setPanelId(`menora-legacy-disclosure-${String(nextPanelId)}`);
+      }
+    },
+    [panelId],
+  );
+
+  const toggle = () => {
+    if (disabled) return;
+    const next = !expanded;
+    if (open === undefined) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
+
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>Open navigation</Button>
-      <Drawer open={open} onOpenChange={setOpen} title="Navigation" size="small" side="start" flush>
-        <Sidebar {...args} collapsible={false} onNavigate={() => setOpen(false)} />
-      </Drawer>
-    </>
+    <div className={classes.root}>
+      <Heading data-disclosure-heading>
+        <button
+          type="button"
+          className={classes.trigger}
+          data-density="default"
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          disabled={disabled}
+          onClick={toggle}
+        >
+          <ListItemContent
+            label={title}
+            description={description}
+            icon={icon}
+            trailing={
+              <span className={classes.expandIcon} aria-hidden="true" data-open={expanded} />
+            }
+          />
+        </button>
+      </Heading>
+      <div className={classes.panel} id={panelId} ref={panelRef} hidden={!expanded}>
+        <div data-collapse-inner>
+          <div data-disclosure-panel>{children}</div>
+        </div>
+      </div>
+    </div>
   );
 }
-export const InADrawer = meta.story({
-  tags: ['!dev'],
-  render: (args: SidebarProps) => <DrawerSample {...args} />,
-});
-export const ConstrainedHeight = meta.story({
-  tags: ['!dev'],
-  parameters: { controls: { disable: true } },
-  render: (args: SidebarProps) => (
-    <div style={{ blockSize: '320px' }}>
-      <Sidebar {...args} />
-    </div>
-  ),
-});
-===== END FILE: apps/storybook/src/sidebar/sidebar.stories.tsx =====
+===== END FILE: legacy/components/src/disclosure/disclosure.tsx =====
+

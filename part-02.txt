@@ -1,327 +1,381 @@
-MENORA UI | R1 MISSING FILES TO R3 | PART 02/04
+MENORA UI | R3 TO R4 | PART 02/04
 
 Paths are relative to the project root. Replace or create each file with the exact content between the markers.
 
-===== BEGIN FILE: apps/storybook/src/disclosure/disclosure.stories.tsx =====
-import { Disclosure, type DisclosureProps } from '@menora-ui/components';
-import { expect, userEvent, within } from 'storybook/test';
-import preview from '../../.storybook/preview';
+===== BEGIN FILE: .changeset/modern-cache-cjs.md =====
+---
+'@menora-ui/components': patch
+---
 
-const meta = preview.meta({
-  title: 'Molecules/Disclosure',
-  component: Disclosure,
-  args: {
-    title: 'Payment details',
-    children: <p>Payment history is available for this account.</p>,
-    defaultOpen: false,
-    disabled: false,
-    headingLevel: 3,
-  },
-  argTypes: {
-    title: { control: 'text' },
-    description: { control: 'text' },
-    disabled: { control: 'boolean' },
-    defaultOpen: { control: 'boolean' },
-    headingLevel: { control: 'inline-radio', options: [2, 3, 4] },
-    children: { control: false },
-    open: { control: false },
-    icon: { control: false },
-  },
-  parameters: { layout: 'padded' },
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Disclosure',
-  render: (args: DisclosureProps) => <Disclosure {...args} />,
-});
+Normalize the external Emotion cache factory so the built CommonJS entry loads with the same API as the ESM entry.
+===== END FILE: .changeset/modern-cache-cjs.md =====
 
-export const ToggleInteraction = meta.story({
-  name: 'Toggle interaction',
-  tags: ['dev', '!autodocs'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const trigger = canvas.getByRole('button', { name: 'Payment details' });
-    await userEvent.click(trigger);
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByText('Payment history is available for this account.')).toBeVisible();
-    await userEvent.click(trigger);
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  },
-});
-===== END FILE: apps/storybook/src/disclosure/disclosure.stories.tsx =====
+===== BEGIN FILE: docs/design-handoff/README.md =====
+# Design handoff — implementation review
 
-===== BEGIN FILE: apps/storybook/src/drawer/drawer.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { IsolatedStory } from '../shared/isolated-story';
-import { DrawerDocumentation } from './drawer-docs';
-import * as Stories from './drawer.stories';
+Source: `menora-design-handoff.zip` (24 December 2026), supplied by the design owner. Keep the archive as reference data, not as build input or executable code. The repository's engineering, security, compatibility and accessibility rules remain authoritative. Do not import preview components, copy their Radix setup, or introduce dependencies from the archive. Read individual specification files and screenshots from the archive as needed.
 
-<Meta of={Stories} />
+For the follow-up feedback and table handoff, see [Delta v2](delta-v2.md).
 
-<DrawerDocumentation
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
-  examples={
-    <>
-      <IsolatedStory of={Stories.StartSmall} height={400} />
-      <IsolatedStory of={Stories.EndMedium} height={400} />
-    </>
+## Inventory
+
+The handoff describes 31 entries: 15 atoms, 12 molecules, 2 organisms and 2 page examples. Button, IconButton and Input already exist; The icon foundation also exists outside the handoff component index. The owner has explicitly removed the standalone public Label atom; native HTML label semantics remain.
+
+| Phase                    | Scope                                                                                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Foundations              | Reconcile token names, values, spacing, focus, motion, icon sizes, and brand asset availability.                                                                                           |
+| Existing atoms           | Align Button, IconButton, Input with approved design decisions without replacing their implementation.                                                                                     |
+| Independent atoms        | Avatar, Badge, Radio, Checkbox, Switch; Logo and Illustration after asset approval.                                                                                                        |
+| Compositional primitives | Tab, ListItem, Tooltip, DisclosureTrigger, collapsible panel, navigation control and field-message primitives as necessary.                                                                |
+| Molecules                | Disclosure, NavItem, List, NestedList, Menu, Select, Tabs, TextField, SearchField, Autocomplete, Dialog, Drawer, Card; resolve dependencies rather than following a textual order blindly. |
+| Organisms                | Header and Sidebar with existing atoms and molecules.                                                                                                                                      |
+| Pages                    | Example and Error pages as non-published Storybook consumer examples; application-specific routing and business logic stay in applications.                                                |
+
+## Approved design constraints
+
+- **Menora brand palette:** retain the existing color values and semantic color aliases. Do not adopt the handoff’s proposed `#5F6B76` secondary text color or introduce other new colors without explicit owner approval. Existing `#697682` secondary text meets 4.5:1 on white, but not on some tinted surfaces; use an existing accessible foreground (for example `ColorTextPrimary`) in those contexts, or consult the owner when the visual hierarchy cannot be preserved. Do not silently revise the palette or waive accessibility.
+
+## Design decisions and pending approvals
+
+- **IconButton:** retain 40/44/48px sizes and the existing tone vocabulary. Handoff needs 32px for dense chrome and 24px for an in-field clear action. Recommend an explicit compact/dense target size without reducing existing sizes; assess target spacing and accessibility of the separate in-field clear action before choosing its API. No implicit size overrides or cloned buttons in molecules.
+- **Input:** use a native HTML label above TextField, rather than floating labels; retain existing `error` prop instead of introducing duplicate `invalid`. Leading/trailing slots now use a shared contract and cross-renderer tests; keep actions managed by compositions and preserve native input semantics. Match input border, focus and padding only after approval.
+- **Brand assets:** the archive marks its logo and illustrations as awaiting brand approval. Owner decision: implement Logo and Illustration with approved consumer-provided image sources. No unapproved brand assets or graphic placeholders are published. Heebo remains the Hebrew fallback until licensed Almoni Neue font files are supplied.
+- **Button busy:** handoff refers to visually replacing the label, but existing Button preserves its visible label and adds progress. The handoff's measured busy button is wider than resting despite its width-stability statement. Preserve current behavior until the owner approves a consistent busy presentation. Existing disabled cursor policy applies; the handoff proposes a separate progress cursor for Busy.
+- **Storybook:** retain the established MDX design documentation + CSF4 layout and separate non-mutating Playground from named interaction tests. Adopt the handoff's visual examples, per-component story coverage and hierarchy as applicable; do not introduce a second competing autodocs page or mutate the Playground with tests.
+
+The handoff preview's test claims are not evidence of behavior or compatibility in the Menora UI repository. Each approved component must pass the project verification workflow. Foundations and new components are implemented as recorded below; Button and IconButton retain their existing behavior.
+
+## Foundations — implemented
+
+The canonical token source remains `packages/tokens/src/tokens.tokens.json`. No existing palette entry, semantic alias, typography role or motion token was replaced. Additions:
+
+| Token export                          | Purpose                                                      |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `Space5`                              | 20px layout spacing                                          |
+| `RadiusLarge`                         | 12px surface corners                                         |
+| `ColorControlSwitchOff`               | Alias of approved neutral 500                                |
+| `ColorOverlay`                        | Existing neutral 800 at 40% alpha                            |
+| `ColorShadowPopover`, `ShadowPopover` | Existing neutral 800 at 9% alpha; floating surface elevation |
+| `ColorShadowModal`, `ShadowModal`     | Existing neutral 800 at 16% alpha; modal elevation           |
+
+Alpha effects use a reviewed palette reference and the `com.menora.alpha` token extension. The build derives compatible RGBA strings and shadow shorthand for CSS, ESM, CJS and JSON; never duplicate the RGB channels. The validator protects the approved palette, checks the effect aliases and checks foreground/background contrast. Existing semantic motion stays unchanged; consider a distinct entry-only motion alias when implementing entering surfaces. No logo color or font was added. Storybook Foundations exposes the new spacing, radius and elevation previews.
+
+## Atomic classification audit
+
+Existing Modern and Legacy entries were reviewed: Button, IconButton, Input are atoms; individual icons are passive atoms documented together under Foundations/Icons. MenoraProvider is infrastructure, not a visual atom. Typography is already documented as a foundation; do not add a redundant Text atom. Entity folders and public imports remain flat by design.
+
+The following is the component classification. Implementation scope by runtime is recorded below; it does not certify visual parity or full framework support. It follows the real responsibilities described in the supplied specification rather than copying its labels.
+
+| Handoff entry                     | Menora classification               | Composition boundary / prerequisites                                                                                                                                        |
+| --------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Avatar, Badge, Logo, Illustration | Atoms                               | Passive display; approved assets required for Logo and Illustration.                                                                                                        |
+| Button, IconButton, Input         | Atoms (existing)                    | One control each; visual content slots do not turn them into molecules.                                                                                                     |
+| Radio, Checkbox, Switch           | Atoms                               | Native control and state only; a choice row composes the control with a native label and optional description. RadioGroup is a separate molecule.                           |
+| Tab                               | Atom                                | Single tab control; accept passive content; Tabs owns Badge composition, selection, keyboard navigation and panels.                                                         |
+| ListItem                          | Atom                                | Passive row anatomy and content slots; not responsible for expansion, menu or navigation semantics.                                                                         |
+| Tooltip                           | Atom                                | One short contextual description; no focusable content or extra actions; trigger supplied by the caller.                                                                    |
+| Disclosure                        | Molecule (handoff calls it an atom) | Heading/trigger + collapsible content panel + expand icon. Build reusable trigger and panel primitives before composing.                                                    |
+| NavItem                           | Molecule (handoff calls it an atom) | Navigation control + shared row content + optional Badge and collapsed Tooltip. Keep the single link/button primitive independent.                                          |
+| List                              | Molecule                            | Existing ListItem atoms, native list semantics.                                                                                                                             |
+| NestedList, Accordion             | Molecules                           | Reuse disclosure trigger/panel, row anatomy and behavior; compose Disclosure where its semantics match. Do not duplicate expand/collapse implementation.                    |
+| Menu                              | Molecule                            | Action row primitive, ListItem anatomy, separator and popup surface; optional Button/IconButton trigger is composed outside the menu.                                       |
+| Select                            | Molecule                            | Selection trigger primitive, shared row/option and popup surface, native label if visible. Do not substitute a standalone MUI Select wrapper for the requested composition. |
+| Tabs                              | Molecule                            | Tab, Badge and linked panel; owns selection and keyboard behavior.                                                                                                          |
+| TextField                         | Molecule                            | Input, native label, field-message primitive; no duplicate field styling or logic.                                                                                          |
+| SearchField                       | Molecule                            | Input, SearchIcon, IconButton; compact action size requires approval.                                                                                                       |
+| Autocomplete                      | Molecule                            | Input, option/row primitives, popup, IconButton, native label and messages.                                                                                                 |
+| Dialog, Drawer                    | Molecules                           | Shared modal surface (focus/overlay behavior), IconButton, heading and content/action slots.                                                                                |
+| Card                              | Molecule                            | Surface, semantic heading/body and optional existing atoms via slots; no duplicate Illustration or choice controls.                                                         |
+| Header, Sidebar                   | Organisms                           | Existing navigation and controls, search/list molecules, approved branding.                                                                                                 |
+| Example, Error page               | Examples, not published components  | Application-level compositions; do not ship routing or business logic.                                                                                                      |
+
+Before implementing a disputed composition, confirm its public props and accessibility model with the owner. In particular, the checkbox/switch labeled row, Disclosure and NavItem must not become disguised molecules in the Atoms section. Keep source paths entity-first, and place the docs under their actual Storybook category.
+
+## Implementation coverage
+
+| Availability               | Components                                                                                                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modern and Legacy          | Button, IconButton, Input, Avatar, Badge, Radio, Checkbox, Switch, Logo, Illustration, Tab, ListItem, Tooltip, NavItem, List, RadioGroup, TextField, SearchField, Loader, Skeleton, TableCellContent, TableToolbar, Disclosure, Accordion |
+| Modern only                | NestedList, Menu, Select, Tabs, Autocomplete, Dialog, Drawer, Card, Header, Sidebar, Pagination, DataTable                                                                                                                                |
+| Private Storybook examples | Example page, Error page                                                                                                                                                                                                                  |
+
+RadioGroup is an additional molecule that composes the Radio atom using a native fieldset and legend. The standalone Label export has been removed. New complex Legacy adapters are intentionally not claimed: add them only with a concrete consumer requirement, a React 16/17-compatible implementation and matching semantics, style and compatibility tests. The modern library remains the primary development lane.
+
+Every new public component is documented under its atomic category in Storybook, with source contracts, shared visual rules and renderer tests. The example pages illustrate composition and do not ship application navigation or data. Logo and Illustration render consumer-provided approved images; no original handoff logo/illustration files are redistributed. The loading presentation, compact IconButton size, drawer motion and visual matching across all states remain for design review. A successful code build is not approval of visual or assistive-technology parity.
+
+The subsequent [visual and interaction review](visual-review.md) tracks browser observations, fixes and remaining design decisions; use it alongside the implementation coverage above.
+===== END FILE: docs/design-handoff/README.md =====
+
+===== BEGIN FILE: legacy/components/src/accordion/accordion.tsx =====
+import type { AccordionProps } from '@menora-ui/contracts';
+import { accordionDefaults, updateAccordionValues } from '@menora-ui/behaviors';
+import { accordionStyles } from '@menora-ui/styles';
+import { makeStyles } from '@material-ui/core/styles';
+import * as React from 'react';
+import { Disclosure } from '../disclosure';
+
+export type { AccordionProps, AccordionItem, AccordionType } from '@menora-ui/contracts';
+const useStyles = makeStyles({ root: accordionStyles });
+
+export function Accordion({
+  items,
+  type = accordionDefaults.type,
+  headingLevel = accordionDefaults.headingLevel,
+  value,
+  defaultValue,
+  onValueChange,
+  dir,
+}: AccordionProps) {
+  const classes = useStyles();
+  const [internalValue, setInternalValue] = React.useState<readonly string[]>(defaultValue ?? []);
+  const supplied = value ?? internalValue;
+  const current = type === 'single' ? supplied.slice(0, 1) : supplied;
+  function change(key: string, open: boolean) {
+    const next = updateAccordionValues(current, key, open, type);
+    if (value === undefined) setInternalValue(next);
+    onValueChange?.(next);
   }
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</DrawerDocumentation>
-===== END FILE: apps/storybook/src/drawer/drawer.mdx =====
+  return (
+    <div className={classes.root} dir={dir}>
+      {items.map((item) => (
+        <Disclosure
+          key={item.value}
+          title={item.title}
+          description={item.description}
+          icon={item.icon}
+          {...(item.disabled !== undefined ? { disabled: item.disabled } : {})}
+          headingLevel={headingLevel}
+          open={current.includes(item.value)}
+          onOpenChange={(open) => change(item.value, open)}
+        >
+          {item.content}
+        </Disclosure>
+      ))}
+    </div>
+  );
+}
+===== END FILE: legacy/components/src/accordion/accordion.tsx =====
 
-===== BEGIN FILE: apps/storybook/src/header/header.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { IsolatedStory } from '../shared/isolated-story';
-import { HeaderDocumentation } from './header-docs';
-import * as Stories from './header.stories';
+===== BEGIN FILE: legacy/components/src/provider/index.ts =====
+export { MenoraProvider } from './provider';
+export type { Direction, MenoraProviderProps } from './provider';
+===== END FILE: legacy/components/src/provider/index.ts =====
 
-<Meta of={Stories} />
+===== BEGIN FILE: legacy/components/src/provider/provider.tsx =====
+import type { MenoraProviderProps } from '@menora-ui/contracts';
+import { CssBaseline } from '@material-ui/core';
+import {
+  StylesProvider,
+  ThemeProvider,
+  createGenerateClassName,
+  createTheme,
+  jssPreset,
+} from '@material-ui/core/styles';
+import {
+  ColorSurfaceDefault,
+  ColorActionPrimaryHover,
+  ColorActionDanger,
+  ColorTextPrimary,
+  ColorTextSecondary,
+  TypeLabelFontWeight,
+} from '@menora-ui/tokens';
+import { create } from 'jss';
+import rtl from 'jss-rtl';
+import * as React from 'react';
 
-<HeaderDocumentation
-  api={<ArgTypes of={Stories.Default} exclude={['key']} />}
-  examples={
-    <>
-      <h3>Navigation</h3>
-      <Canvas meta={Stories} of={Stories.WithNavigation} sourceState="hidden" />
-      <IsolatedStory of={Stories.CompactMobile} height={340} />
-      <h3>Responsive narrow layout</h3>
-      <Canvas meta={Stories} of={Stories.Narrow} sourceState="hidden" />
-    </>
-  }
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</HeaderDocumentation>
-===== END FILE: apps/storybook/src/header/header.mdx =====
+const generateClassName = createGenerateClassName({
+  productionPrefix: 'menora',
+});
+const ltrJss = create({ plugins: [...jssPreset().plugins] });
+// Some CommonJS loaders wrap the plugin's default export in a module object.
+const createRtlPlugin = typeof rtl === 'function' ? rtl : (rtl as { default: typeof rtl }).default;
+const rtlJss = create({ plugins: [...jssPreset().plugins, createRtlPlugin()] });
 
-===== BEGIN FILE: apps/storybook/src/input/input.stories.tsx =====
-import { Input, type InputProps } from '@menora-ui/components';
-import { expect, fn, userEvent, within } from 'storybook/test';
+export type { Direction, MenoraProviderProps } from '@menora-ui/contracts';
 
-import preview from '../../.storybook/preview';
-import { defaultSummary } from '../story-control';
+export function MenoraProvider({
+  children,
+  direction = 'rtl',
+  resetCss = true,
+}: MenoraProviderProps) {
+  const theme = React.useMemo(
+    () =>
+      createTheme({
+        direction,
+        palette: {
+          background: {
+            default: ColorSurfaceDefault,
+            paper: ColorSurfaceDefault,
+          },
+          primary: { main: ColorActionPrimaryHover },
+          secondary: { main: ColorActionDanger },
+          text: {
+            primary: ColorTextPrimary,
+            secondary: ColorTextSecondary,
+          },
+        },
+        shape: { borderRadius: 8 },
+        typography: {
+          button: { fontWeight: TypeLabelFontWeight, textTransform: 'none' },
+        },
+      }),
+    [direction],
+  );
+  return (
+    <StylesProvider
+      generateClassName={generateClassName}
+      jss={direction === 'rtl' ? rtlJss : ltrJss}
+    >
+      <ThemeProvider theme={theme}>
+        <div dir={direction}>
+          {resetCss ? <CssBaseline /> : null}
+          {children}
+        </div>
+      </ThemeProvider>
+    </StylesProvider>
+  );
+}
+===== END FILE: legacy/components/src/provider/provider.tsx =====
 
-// The playground starts at the public control defaults. Reuse them for the docs
-// because docgen cannot resolve bundled default expressions to literal values.
-const defaultArgs = {
-  disabled: false,
-  error: false,
-  fullWidth: false,
-  readOnly: false,
-  required: false,
-  size: 'medium',
-  type: 'text',
-} as const satisfies Partial<InputProps>;
+===== BEGIN FILE: packages/components/src/provider/provider.tsx =====
+import type { MenoraProviderProps } from '@menora-ui/contracts';
+import createEmotionCache from '@emotion/cache';
+import { CacheProvider } from '@emotion/react';
+import {
+  ColorActionDanger,
+  ColorActionDangerHover,
+  ColorActionDangerPressed,
+  ColorActionSecondaryContent,
+  ColorActionPrimary,
+  ColorActionPrimaryHover,
+  ColorActionPrimaryPressed,
+  ColorActionSecondary,
+  ColorActionSecondaryHover,
+  ColorActionSecondaryPressed,
+  ColorFocusRing,
+  ColorFocusOffset,
+  ColorSurfaceDefault,
+  ColorTextDisabled,
+  ColorTextPrimary,
+  ColorTextSecondary,
+  FontFamilyHebrew,
+  TypeLabelFontWeight,
+} from '@menora-ui/tokens';
+import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import { useMemo } from 'react';
+import { prefixer } from 'stylis';
+import rtlPlugin from 'stylis-plugin-rtl';
 
-const meta = preview.meta({
-  args: {
-    ...defaultArgs,
-    'aria-label': 'Account number',
-    onChange: fn(),
-    placeholder: 'Enter account number',
-  },
-  argTypes: {
-    'aria-label': {
-      control: 'text',
-      description: 'Accessible name when no external label is present.',
-    },
-    disabled: { control: 'boolean', table: defaultSummary(defaultArgs.disabled) },
-    error: {
-      control: 'boolean',
-      description: 'Indicates invalid input; the caller owns validation and error messaging.',
-      table: defaultSummary(defaultArgs.error),
-    },
-    fullWidth: { control: 'boolean', table: defaultSummary(defaultArgs.fullWidth) },
-    placeholder: { control: 'text' },
-    readOnly: { control: 'boolean', table: defaultSummary(defaultArgs.readOnly) },
-    required: { control: 'boolean', table: defaultSummary(defaultArgs.required) },
-    size: {
-      control: 'select',
-      options: ['small', 'medium', 'large'],
-      table: defaultSummary(defaultArgs.size),
-    },
-    type: {
-      control: 'select',
-      options: ['text', 'email', 'password', 'search', 'tel', 'url'],
-      table: defaultSummary(defaultArgs.type),
-    },
-    dir: { control: false, description: 'Inherits the Storybook toolbar direction.' },
-    inputDir: {
-      control: false,
-      description: 'Direction of the native input content, independent of its surrounding field.',
-    },
-    leading: { control: false, description: 'Passive prefix or decorative icon.' },
-    trailing: {
-      control: false,
-      description: 'Suffix or caller-owned action; disable independently when needed.',
-    },
-    onChange: { control: false, description: 'Receives the native input change event.' },
-    onBlur: { control: false },
-    onFocus: { control: false },
-    value: {
-      control: false,
-      description: 'Controlled string value; requires onChange or readOnly.',
-    },
-    defaultValue: { control: false, description: 'Initial uncontrolled string value.' },
-  },
-  component: Input,
-  parameters: {
-    layout: 'centered',
-  },
-  title: 'Atoms/Input',
+// The external Emotion cache can be wrapped by CJS bundler interop.
+const createCache =
+  typeof createEmotionCache === 'function'
+    ? createEmotionCache
+    : (createEmotionCache as { default: typeof createEmotionCache }).default;
+const ltrCache = createCache({ key: 'menora' });
+type StylisPlugins = NonNullable<Parameters<typeof createCache>[0]['stylisPlugins']>;
+const stylisPlugins = [] as StylisPlugins;
+stylisPlugins.push(prefixer);
+stylisPlugins.push(rtlPlugin);
+const rtlCache = createCache({
+  key: 'menora-rtl',
+  stylisPlugins,
 });
 
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Input',
-  render: (args: InputProps) => <Input {...args} />,
-});
+export type { Direction, MenoraProviderProps } from '@menora-ui/contracts';
 
-// Test stories are intentionally separate from the documentation playground.
-export const KeyboardInteraction = meta.story({
-  name: 'Keyboard and typing',
-  tags: ['dev', '!autodocs'],
-  args: { onChange: fn() },
-  play: async ({ args, canvasElement }) => {
-    const input = within(canvasElement).getByRole('textbox', { name: 'Account number' });
-    await userEvent.tab();
-    await expect(input).toHaveFocus();
-    await userEvent.type(input, '123');
-    await expect(input).toHaveValue('123');
-    await expect(args.onChange).toHaveBeenCalled();
-    await userEvent.tab();
-    await expect(input).not.toHaveFocus();
-  },
-});
+export function MenoraProvider({
+  children,
+  direction = 'rtl',
+  resetCss = true,
+}: MenoraProviderProps) {
+  const theme = useMemo(
+    () =>
+      createTheme({
+        direction,
+        palette: {
+          background: {
+            default: ColorSurfaceDefault,
+            paper: ColorSurfaceDefault,
+          },
+          error: { main: ColorActionDanger },
+          primary: {
+            dark: ColorActionPrimaryPressed,
+            light: ColorActionPrimaryHover,
+            main: ColorActionPrimary,
+          },
+          secondary: {
+            contrastText: ColorActionSecondaryContent,
+            dark: ColorActionSecondaryPressed,
+            light: ColorActionSecondaryHover,
+            main: ColorActionSecondary,
+          },
+          text: {
+            primary: ColorTextPrimary,
+            secondary: ColorTextSecondary,
+          },
+        },
+        shape: { borderRadius: 8 },
+        typography: {
+          button: { fontWeight: TypeLabelFontWeight, textTransform: 'none' },
+          fontFamily: FontFamilyHebrew.join(', '),
+        },
+        components: {
+          MuiButtonBase: {
+            styleOverrides: {
+              root: {
+                '&.Mui-focusVisible': {
+                  boxShadow: `0 0 0 2px ${ColorFocusOffset}, 0 0 0 4px ${ColorFocusRing}`,
+                  outline: 'none',
+                },
+                '@media (forced-colors: active)': {
+                  '&.Mui-focusVisible': {
+                    boxShadow: 'none',
+                    outline: '2px solid CanvasText',
+                    outlineOffset: 2,
+                  },
+                },
+              },
+            },
+          },
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                borderRadius: 8,
+                minHeight: 40,
+                paddingInline: 16,
+                '&.MuiButton-sizeSmall': { minHeight: 32 },
+                '&.MuiButton-sizeLarge': { minHeight: 48 },
+                '&.Mui-disabled': { color: ColorTextDisabled },
+                '&.MuiButton-containedError:not(.Mui-disabled):hover': {
+                  backgroundColor: ColorActionDangerHover,
+                },
+                '&.MuiButton-containedError:not(.Mui-disabled):active': {
+                  backgroundColor: ColorActionDangerPressed,
+                },
+                '&.MuiButton-containedPrimary:not(.Mui-disabled):hover': {
+                  backgroundColor: ColorActionPrimaryHover,
+                },
+                '&.MuiButton-containedPrimary:not(.Mui-disabled):active': {
+                  backgroundColor: ColorActionPrimaryPressed,
+                },
+              },
+            },
+          },
+        },
+      }),
+    [direction],
+  );
 
-export const ReadOnlyInteraction = meta.story({
-  name: 'Read-only interaction',
-  tags: ['dev', '!autodocs'],
-  args: { readOnly: true, value: '123456', onChange: fn() },
-  play: async ({ args, canvasElement }) => {
-    const input = within(canvasElement).getByRole('textbox', { name: 'Account number' });
-    await userEvent.click(input);
-    await expect(input).toHaveFocus();
-    await userEvent.type(input, '9');
-    await expect(input).toHaveValue('123456');
-    await expect(args.onChange).not.toHaveBeenCalled();
-  },
-});
-===== END FILE: apps/storybook/src/input/input.stories.tsx =====
+  return (
+    <CacheProvider value={direction === 'rtl' ? rtlCache : ltrCache}>
+      <ThemeProvider theme={theme}>
+        <div dir={direction}>
+          {resetCss ? <CssBaseline /> : null}
+          {children}
+        </div>
+      </ThemeProvider>
+    </CacheProvider>
+  );
+}
+===== END FILE: packages/components/src/provider/provider.tsx =====
 
-===== BEGIN FILE: apps/storybook/src/list-item/list-item.stories.tsx =====
-import { ListItem, List, type ListItemProps } from '@menora-ui/components';
-import preview from '../../.storybook/preview';
-
-const meta = preview.meta({
-  title: 'Atoms/ListItem',
-  component: ListItem,
-  args: { label: 'Payment received', description: 'Your account has been updated' },
-  argTypes: {
-    label: { control: 'text' },
-    description: { control: 'text' },
-    icon: { control: false },
-    trailing: { control: false },
-  },
-  parameters: { layout: 'padded' },
-  render: (args: ListItemProps) => (
-    <List>
-      <ListItem {...args} />
-    </List>
-  ),
-});
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'ListItem',
-});
-===== END FILE: apps/storybook/src/list-item/list-item.stories.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/loader/loader.stories.tsx =====
-import { Loader, type LoaderProps } from '@menora-ui/components';
-import { expect, within } from 'storybook/test';
-
-import preview from '../../.storybook/preview';
-import { defaultSummary } from '../story-control';
-import { LoaderRegionExample } from './loader-docs';
-
-const meta = preview.meta({
-  title: 'Atoms/Loader',
-  component: Loader,
-  parameters: { layout: 'centered' },
-  args: { label: 'Loading', size: 32, color: 'primary', variant: 'indeterminate', value: 0 },
-  argTypes: {
-    label: { control: 'text', table: defaultSummary('Loading') },
-    size: { control: 'number', table: defaultSummary(32) },
-    color: {
-      control: 'inline-radio',
-      options: ['primary', 'inherit'],
-      table: defaultSummary('primary'),
-    },
-    variant: {
-      control: 'inline-radio',
-      options: ['indeterminate', 'determinate'],
-      table: defaultSummary('indeterminate'),
-    },
-    value: {
-      control: { type: 'range', min: 0, max: 100, step: 1 },
-      if: { arg: 'variant', eq: 'determinate' },
-      table: defaultSummary(0),
-    },
-    thickness: { control: 'number' },
-    className: { control: false },
-  },
-});
-
-export const Default = meta.story({
-  tags: ['!dev'],
-  name: 'Loader',
-  render: (args: LoaderProps) => <Loader {...args} />,
-});
-
-export const Determinate = meta.story({
-  tags: ['dev', '!autodocs'],
-  args: { variant: 'determinate', value: 60, label: 'Uploading document' },
-  play: async ({ canvasElement }) => {
-    const loader = within(canvasElement).getByRole('progressbar', { name: 'Uploading document' });
-    await expect(loader).toHaveAttribute('aria-valuenow', '60');
-  },
-});
-
-export const InRegion = meta.story({
-  tags: ['dev', '!autodocs'],
-  parameters: { controls: { disable: true } },
-  render: () => <LoaderRegionExample />,
-  play: async ({ canvasElement }) => {
-    const region = within(canvasElement).getByRole('region', { name: 'Policies' });
-    await expect(region).toHaveAttribute('aria-busy', 'true');
-    const loader = within(region).getByRole('progressbar', { name: 'Loading policies' });
-    await expect(loader).not.toHaveAttribute('aria-valuenow');
-  },
-});
-===== END FILE: apps/storybook/src/loader/loader.stories.tsx =====
-
-===== BEGIN FILE: apps/storybook/src/menu/menu.mdx =====
-import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
-import { IsolatedStory } from '../shared/isolated-story';
-import { MenuDocumentation } from './menu-docs';
-import * as Stories from './menu.stories';
-
-<Meta of={Stories} />
-
-<MenuDocumentation
-  expanded={<IsolatedStory of={Stories.WithTrigger} height={360} />}
-  api={<ArgTypes of={Stories.Default} exclude={['key', 'ref']} />}
->
-  <div className="component-docs__workbench">
-    <Canvas meta={Stories} of={Stories.Default} sourceState="hidden" />
-    <Controls of={Stories.Default} />
-  </div>
-</MenuDocumentation>
-===== END FILE: apps/storybook/src/menu/menu.mdx =====

@@ -8,74 +8,87 @@ import { fileURLToPath } from 'node:url';
 // Integrity manifest for the actual source files (UTF-8, LF).
 // Envelope text and final newline outside the file sections are not hashed.
 const expectedFiles = {
-  "part-01.txt": {
-    "apps/storybook/src/accordion/accordion.stories.tsx": "df97aae3839c32c1a4c6a060cf79bb6ed7fa408ae960be4b98db898b4d75b4dc",
-    "apps/storybook/src/autocomplete/autocomplete.mdx": "dcce215e9ec7c8f42da8539ca7a6cc9b7c911d27762af770a99af520c7b41fa6",
-    "apps/storybook/src/autocomplete/autocomplete.stories.tsx": "9262497adf049e3d6da8939dbe3d0cf6f0820eb9dbf632a88daa264ee0146dd5",
-    "apps/storybook/src/card/card.mdx": "978a85b4c33cca07a7a1c26d78ac1be2227f916bbe6ccd2d67aec3917467b888",
-    "apps/storybook/src/card/card.stories.tsx": "171a0b82cb04501215cfb55d906550bdf005cd5769d4efd53dc73717d7dc54f5",
-    "apps/storybook/src/data-table/data-table.mdx": "8a62105954059df17716a7acf9107ab98762c2b87f85f8e5b374fb752aebf5a1",
-    "apps/storybook/src/dialog/dialog.mdx": "c12772a77d0975b76cb6839d7081838608268d8fc6e785eac1a6dce0ef3f31f4"
+  'part-01.txt': {
+    'docs/component-architecture.md':
+      '0fa985eddadf67f461409a87fa6f3bdae5b6bfd82f938b58242d0389045aee62',
+    'docs/skills-copy/change-verification/SKILL.md':
+      'b402bdf7b6add1e746bd922e903c367ac5c67d0aa63eb79505bb9766395e91a7',
+    'legacy/components/src/accordion/index.ts':
+      '531897dc6ac7b8fbe2ae1c6d359c1f765ce4089790fffab8daff177ebc25355e',
+    'legacy/components/src/disclosure/index.ts':
+      '778e7179960b0a89e2dc7fe9838aa4ab84322cee13e7a531f25bfc9f92979746',
+    'legacy/components/src/index.ts':
+      '130b3700386477cc2144998f08e9158052aebbb6453137427a602c44d21ead95',
+    'scripts/public-api-policy.json':
+      'af329f1129ef352c5a136dc9378f7274d34bc0200a526c4cf2c5541f71ac0fba',
   },
-  "part-02.txt": {
-    "apps/storybook/src/disclosure/disclosure.stories.tsx": "dbd3c6c3f00405f457c7e978c65a8873e4060e94aaae15b3384ddb739a14108d",
-    "apps/storybook/src/drawer/drawer.mdx": "5eadebbc967fbaeb347f55d81101b0da9da2f82922c8bf257510a991fc38f39d",
-    "apps/storybook/src/header/header.mdx": "4a7559f976d87d2f8b8d07d9986197decab52dc88ef1a7233ab0ef154bcec170",
-    "apps/storybook/src/input/input.stories.tsx": "e9daee4acefd03a65a2bc2e1bc61983ef10ddc5631534276e4a3f55a9ddd15c0",
-    "apps/storybook/src/list-item/list-item.stories.tsx": "17a2611363d334ada5e6bea72163478114d96e857fc96010086a066ed3dd40f5",
-    "apps/storybook/src/loader/loader.stories.tsx": "e142c8bc27ce20d80a5b886b96c5d12c95c151d4f09960bfccd341a646907743",
-    "apps/storybook/src/menu/menu.mdx": "757074899db898ea343370d16b1ba43f496fb048224f51f38cf686318c5220f9"
+  'part-02.txt': {
+    '.changeset/modern-cache-cjs.md':
+      'a8984309fbf6d534eaa7fdf71af0c33d88f8f885a7ff35f720e989f5a6018170',
+    'docs/design-handoff/README.md':
+      '6ce01dfeff7736a86ea371d053069c86b36d9e70f5dd18e1476aefda56cfc07a',
+    'legacy/components/src/accordion/accordion.tsx':
+      '191019b3aea7244c8028da21022277504ac8c930ce73355ba87584047c4092e2',
+    'legacy/components/src/provider/index.ts':
+      '58ddf973eb457095dff83c335f3a6c6b84b0aac384a0ac0003508ffcb06e67e6',
+    'legacy/components/src/provider/provider.tsx':
+      '88a875216c44978fffdf81eff647e73a635bb1a09920be425ee7a68a35565723',
+    'packages/components/src/provider/provider.tsx':
+      '65587abb10d36011b64c7684b91d09dde3610ce46f7c5e5645660801a4ebaaa3',
   },
-  "part-03.txt": {
-    "apps/storybook/src/menu/menu.stories.tsx": "8423b420569b65f0525d5f615fa4748bea563a32183dbdc6a9d585a8792ef62e",
-    "apps/storybook/src/nav-item/nav-item.stories.tsx": "db6fc295de2dde4239492572a7bd2e48de62f2b41136503504988542f4b4177b",
-    "apps/storybook/src/select/select.mdx": "256c9ba908c3f119224f0834134a918e58599f385a19589de4ee0ddd74c53d48",
-    "apps/storybook/src/select/select.stories.tsx": "d75fba692dd7be1f3dc46b7931d9eebc7b1152eb2955d87883eb232ce48a93c3",
-    "apps/storybook/src/shared/isolated-story.tsx": "20446d6643727a8d1435df44a2479c1486bc51a2ce0b61b072229de225882f65",
-    "apps/storybook/src/sidebar/sidebar.mdx": "edc6fb8c7054ad612504a881e14686a2fe773825a067898e92bc82094bb3e4e4",
-    "apps/storybook/src/sidebar/sidebar.stories.tsx": "fc775c30b6ba1317c09e9144b0d4c7da94341cd89a198765c5309f0823e9175e"
+  'part-03.txt': {
+    '.changeset/legacy-disclosure.md':
+      'fa013e1af2fece4f1489e52304ad394188fb35d609086140119cd9a2fa9e1e6d',
+    'AGENTS.md': '1b45ea3a92db8354010b6268fdb37abeb14b880c5108bf24b263ec5c21f54fc1',
+    'docs/compatibility.md': '6a0303d573a6c9fa6e915654c93ba2ebeef439ab440ec71306c20b1568fc1525',
+    'legacy/components/src/accordion/accordion.test.tsx':
+      '1fa39904b3138a833d0ae88c5bc50ee8bebe4964a9b7552a4e02ea2af30cd905',
+    'legacy/components/src/disclosure/disclosure.tsx':
+      '87e54cb3d3d94ceb077c0593dd345fa7e4480461d4cbe6066fa06051911e440c',
   },
-  "part-04.txt": {
-    "apps/storybook/src/skeleton/skeleton.stories.tsx": "e8fcf0d0d482f4147d64ba756de26847a8d45b74229ffac4b2077866adbd7151",
-    "apps/storybook/src/tab/tab.stories.tsx": "39cbe6e380455af7075812d71f9770a7aa69db6bb5a1a84b63c1bad1a803098f",
-    "apps/storybook/src/table-cell-content/table-cell-content.stories.tsx": "d27628d83b10dcf0efc1b5dcf5246f035923109a0ecd93a35e93cb84ce28ecad",
-    "apps/storybook/src/tabs/tabs.stories.tsx": "be826e7a6d7600952d1453cf47b679cf7114ec1f235f7439d91e0fbc45ed2ceb",
-    "apps/storybook/src/tokens/tokens.stories.tsx": "774b88a9e808c8985366ffad146c6dccc59ee90baa17131f59ba7787d7595376",
-    "apps/storybook/src/tooltip/tooltip.mdx": "ae9aec242b6094369d480c10c94e6e4be199b084d3adb97711734acf0da486a2",
-    "apps/storybook/src/tooltip/tooltip.stories.tsx": "9e09ab6f846aba124aa8f696217d49ebbe6fb1031a9f644e45a4ade0cc4cb903"
-  }
+  'part-04.txt': {
+    '.github/copilot-instructions.md':
+      '65296cad763d219f99fb3ed0f422e2f9b4235c06add298eb2ae868d101708b10',
+    'docs/skills-copy/compatibility-review/SKILL.md':
+      'db4e487a41ae800c6772e089dcc45527ae9a98afb751b2e7ee6f7d25f8061055',
+    'docs/skills-copy/component-workflow/SKILL.md':
+      '3707702e92fe7e3a74bb2f9b7eb3ca68464ab8fa53952256ba6e273eda0b6569',
+    'legacy/components/src/disclosure/disclosure.test.tsx':
+      'ddf6e28a9dd23614d3889ee22c8a81da61673f32d0131e24b518d3da116de2f5',
+    'scripts/check-public-api.mjs':
+      'ce26c3684fef31cb9688e0f3eaad795e41de0c1ae2cdfd0d9ad1587a63648d72',
+  },
 };
 
 // Original whitespace layout for each transfer part.
 const originalLayouts = {
-  "part-01.txt": "XVAJCgAhCBQRkYiI/f9fW8cO2x2Iag7NaNAgxyBmFlFVERwEG4HckkDyxTBHaIRErvFNZOKUwmmaoUxOJZH8qrRK4T0Lcjf6d4j81Rw5K9VRanP0/vRWi6lsV+RhMpv0JKw4ts2vgW/qOz5qwMD5dXvm4HJbL8/JzkQv",
-  "part-02.txt": "bU9bCgBBCBKJ7n/jNqthHmwfY6ikg0AgJ0DSNAO1QeyhJYf2I4o296T4x/sjRQN75Jq09Jn8HVCLD7eeBrVYdXSLPLo2zavlpgSqA+42I/MK7eQdUvp5/PnofPAD",
-  "part-03.txt": "RVABDsQwCPIaYu7/H3YCtpJspiBUGxUVcYyIPnQF8k8kRPInvoX+qCUBayAOresXNRWTARqs21v2lMg4L8TE3ul8NS2TN/xxO8K1/4gZ6BSvna2mc1pxt3kj7HuQk6hKeVe2rth5i90zPg==",
-  "part-04.txt": "dVKBCsQgCA0RCRkjRsT9/4926vNa4+6kVeh7T6eVWWYp+ZEbiwhjYyZ4M8YM3w2HIwMcbI/TwizVLzWWqsd5aBVe4SB9lCVruPWZQpu23JyYJDuf0gJV5iMn2/KrJTeTKnYK6kpcfJZoBsYrjNVsQ61QNCUgIKJaHXyo3ijKhN7RWv2HKa8TTXaa4Z3hiczQj+lFhQeClr1d/WoenH/8NdZObpdbO+3S++hmQC7Mz0OD6Vjbx2sMsCKDRht0/SCmlR3GuCg685yjzWjNeH8h+8ui8v/g/e2sp8Br7G8="
+  'part-01.txt':
+    'dU5BDsAwCCLEw/7/YbZgNdNsUExpqghBgExDzWkusxwjgj4WStozeNAzX1HDaSavB63f6WrJLJnTkXnBJ3Q64hfkdtbTdgM=',
+  'part-02.txt':
+    'bU4JCgAhCBSJkIgQ6f9fbTWtbY8pxvIYBwYMUIy46yyc/1ft2/zAe273zSc6PKaUlDKVABXKCWE7A2+LgJ7FrT11dJxKrTauTOQams5T+BBcuw8sX+oEouVPuRrX4LmjWKmxCLP03oWb1Ro75L6aNwsDTzcX',
+  'part-03.txt':
+    'bU0JCsAwCJMiIlL6/986z7Ybi8UjxhQUFAxaL8ciD/GHs+mj2+J9rTs+4x1bO0YkRza1CqL/8wGRiJkwdH3ioshqglijtYhZiCXBMg1rCpuHuIkZPw==',
+  'part-04.txt':
+    'bY4LCsAwCENFRErvf19rov3AVkabZzJVQkKE1z2NNB5uFX/G18tHzU3rgBLHKWTp6QoSLdVm61tSM3M33MMh6CXS2QDMQQg4njEnt+CwbpOexgnv3hlj//rVEMHXOWJFoXoNDqsduf4C',
 };
 const originalPartHashes = {
-  "part-01.txt": "ecc9c7d2aeda38663043288e8d7a936dd9c74d60955a4c22d03a8b902ad8fc68",
-  "part-02.txt": "05d7e8871f0f9d213d906924464ac1d85266647ccfdeb33c551d9d740f2bd4e9",
-  "part-03.txt": "8e574d38f4dd3d7b9fb346996e0974ee36b58f4627f3907b27158c956a0cd055",
-  "part-04.txt": "01096df9d78845743d260811752a45f3283469a8acdbfd50ef882ba565c6ec7c"
+  'part-01.txt': '57427e542e42630d9ce3ce2d6202c0f57eb32ab1433a4c00ae692ce7913540a8',
+  'part-02.txt': 'ea99696b59ff3b8448cfab4f0907a972748f7edbb76e36cb75dc19e80859149d',
+  'part-03.txt': 'f544d51345fdd117cdb958d66dc8268f0918fee9f539ff0fd386b53191844743',
+  'part-04.txt': '0ff810fa460088d03f4d743f5176354c9d63fca13b5640d02857162083a4a148',
 };
 
 const filesToDelete = [];
 
 const inputDir = dirname(fileURLToPath(import.meta.url));
-const outputDir = process.argv[2]
-  ? resolve(process.argv[2])
-  : join(inputDir, 'restored-r1-missing-to-r3');
+const outputDir = process.argv[2] ? resolve(process.argv[2]) : join(inputDir, 'restored-r3-to-r4');
 
 function validatePath(path) {
   const segments = path.split('/');
   if (
     segments.some(
       (segment) =>
-        !segment ||
-        segment === '.' ||
-        segment === '..' ||
-        !/^[a-zA-Z0-9._-]+$/.test(segment),
+        !segment || segment === '.' || segment === '..' || !/^[a-zA-Z0-9._-]+$/.test(segment),
     )
   ) {
     throw new Error(`Unsafe relative path: ${path}`);
@@ -99,16 +112,20 @@ function restoreLayout(name, text) {
   }
 
   const layout = inflateRawSync(Buffer.from(originalLayouts[name], 'base64'));
-  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
   const required = layout.filter((indent) => indent !== 255).length;
   if (lines.length !== required) {
     return text;
   }
 
   let cursor = 0;
-  const restored = Array.from(layout, (indent) =>
-    indent === 255 ? '' : ' '.repeat(indent) + lines[cursor++],
-  ).join('\n') + '\n';
+  const restored =
+    Array.from(layout, (indent) =>
+      indent === 255 ? '' : ' '.repeat(indent) + lines[cursor++],
+    ).join('\n') + '\n';
 
   // Accept the restoration only when the original complete part matches exactly.
   return hash(restored) === originalPartHashes[name] ? restored : text;
@@ -123,7 +140,8 @@ async function readPart(name, expected) {
   // Accept CRLF, BOM, surrounding envelope differences, and EOF after END FILE.
   // The content between markers must still match the original, byte for byte
   // after line-ending normalization.
-  const pattern = /^===== BEGIN FILE: ([^\n]+?) =====[ \t]*\n([\s\S]*?)^===== END FILE: \1 =====[ \t]*(?:\n|$)/gm;
+  const pattern =
+    /^===== BEGIN FILE: ([^\n]+?) =====[ \t]*\n([\s\S]*?)^===== END FILE: \1 =====[ \t]*(?:\n|$)/gm;
   const entries = Array.from(text.matchAll(pattern), ([, path, content]) => ({ path, content }));
   const expectedPaths = Object.keys(expected);
   if (entries.length !== expectedPaths.length) {
@@ -167,8 +185,8 @@ async function main() {
       files.set(path, content);
     }
   }
-  if (files.size !== 28) {
-    throw new Error(`Expected 28 distinct files, found ${files.size}.`);
+  if (files.size !== 22) {
+    throw new Error(`Expected 22 distinct files, found ${files.size}.`);
   }
 
   // Never write into an existing directory or delete project files.
@@ -191,8 +209,10 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error.code === 'EEXIST'
-    ? `Output directory already exists: ${outputDir}. Choose a new output directory.`
-    : error.message);
+  console.error(
+    error.code === 'EEXIST'
+      ? `Output directory already exists: ${outputDir}. Choose a new output directory.`
+      : error.message,
+  );
   process.exitCode = 1;
 });
