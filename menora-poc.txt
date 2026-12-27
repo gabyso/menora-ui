@@ -1,0 +1,828 @@
+// Menora UI — consumer POC migration.
+// Save as menora-poc.mjs in the consumer repository root. Run: node menora-poc.mjs
+// Does not install dependencies, edit originals, execute application source or call networks.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const targets = [
+  ['fe/components/modal/MultipleEmployeeCompensationEditModal.js', transformModal],
+  ['fe/components/reportsAndApprovals/ReportsAndApprovalsListItem.js', transformRow],
+  ['fe/components/pager/MultipleEmployeeCompensationEditModalPager.js', transformPager]
+];
+
+function locateRoot(start) {
+  let dir = start;
+  while (true) {
+    if (targets.every(([relative]) => fs.existsSync(path.join(dir, relative)))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error('Place this script in the employers-reports-and-approvals repository root (the folder containing fe) and run it again. No files were changed.');
+}
+
+function loadParser(root) {
+  // Use the consumer's existing installed Babel parser. Also try an existing
+  // sibling Menora UI checkout, if present, without installing anything.
+  const bases = [root, path.join(root, 'fe'), path.join(path.dirname(root), 'menora-ui')];
+  const tried = new Set();
+  function tryFrom(base) {
+    if (tried.has(base)) return null;
+    tried.add(base);
+    const req = createRequire(path.join(base, 'package.json'));
+    try {
+      const parser = req('@babel/parser');
+      if (typeof parser.parse === 'function') return parser;
+    } catch {}
+    // npm/pnpm can place Babel behind Next or Babel Core.
+    for (const dependency of ['@babel/core', 'next']) {
+      try {
+        const resolved = req.resolve(dependency + '/package.json');
+        const parser = tryFrom(path.dirname(resolved));
+        if (parser) return parser;
+      } catch {}
+    }
+    const pnpmStore = path.join(base, 'node_modules', '.pnpm');
+    try {
+      for (const entry of fs.readdirSync(pnpmStore).filter(name => name.startsWith('@babel+parser@')).sort().reverse()) {
+        try {
+          const parser = req(path.join(pnpmStore, entry, 'node_modules', '@babel', 'parser'));
+          if (typeof parser.parse === 'function') return parser;
+        } catch {}
+      }
+    } catch {}
+    return null;
+  }
+  for (const base of bases) {
+    const parser = tryFrom(base);
+    if (parser) return parser;
+  }
+  throw new Error('No existing @babel/parser installation was found in this application or in the sibling menora-ui repository. No dependency was installed and no file was changed. Share this error so we can choose another local approach.');
+}
+
+function parseCode(parser, source) {
+  return parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
+}
+
+function visitAst(value, fn) {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    value.forEach(item => visitAst(item, fn));
+    return;
+  }
+  if (typeof value.type === 'string') fn(value);
+  for (const [key, child] of Object.entries(value)) {
+    if (!['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments', 'tokens'].includes(key)) visitAst(child, fn);
+  }
+}
+
+function trackedCalls(parser, source) {
+  const ast = parseCode(parser, source);
+  const calls = [];
+  visitAst(ast, node => {
+    if (node.type !== 'CallExpression') return;
+    const callee = node.callee;
+    const direct = callee.type === 'Identifier' && [
+      'dispatch', 'writeToBam', 'addStatusToReportsAndApprovalsItem', 'fetch', 'getUrlParams',
+      'submitReportsToServer', 'handleUpdate', 'handleIdChange', 'handleStartDateChange',
+      'handleEndDateChange'
+    ].includes(callee.name);
+    const onProps = callee.type === 'MemberExpression' && !callee.computed &&
+      callee.object.type === 'Identifier' && callee.object.name === 'props' &&
+      ['deleteRecord', 'updateRecord', 'goToPage'].includes(callee.property.name);
+    if (direct || onProps) calls.push(source.slice(node.start, node.end));
+  });
+  return calls.sort();
+}
+
+function compareCalls(parser, relative, before, after) {
+  if (relative.includes('/pager/')) return; // Pager is a presentation-only replacement.
+  const original = trackedCalls(parser, before);
+  const migrated = trackedCalls(parser, after);
+  if (JSON.stringify(original) !== JSON.stringify(migrated)) {
+    // No data, business arguments, endpoint strings or code excerpts logged.
+    throw new Error('Business call verification failed: call counts or exact source expressions changed. Original files are untouched.');
+  }
+}
+
+function newOutputDir() {
+  for (let i = 1; i <= 999; i++) {
+    const dir = path.join(here, i === 1 ? 'menora-poc' : 'menora-poc-' + i);
+    try {
+      fs.mkdirSync(dir);
+      return dir;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  throw new Error('Could not allocate a new output folder.');
+}
+
+const readme = `# Menora UI — consumer POC
+
+Generated locally from the existing consumer source. No source file has been overwritten.
+
+## Installation
+1. Review the three generated files against their originals, especially if the source changed since the screenshots.
+2. Copy the generated fe/ files into the corresponding application paths after reviewing the diff.
+3. Keep the previously migrated ReportsAndApprovals.js (not included here).
+4. Ensure the current @menora-ui/components-legacy and @menora-ui/tokens packages are installed, and retain the existing MUI v4 / KeyboardDatePicker setup and app-level MenoraProvider (RTL).
+5. Format the generated JSX with your existing project formatter if needed, after reviewing the diff.
+
+The generator uses an already installed Babel parser; it does not add or update packages. If the expected source shape is not recognized, it stops before creating the output directory. Share the displayed error rather than working around the guard.
+
+## Scope
+- Menora Dialog, numbered Pagination, feedback and controls; Material Table primitives.
+- Row state, existing Redux bindings, validation callbacks, analytics and API logic remain consumer-owned.
+- Desktop 5 / mobile 3 records per page remain as in the source.
+- Escape requests the existing exit confirmation, backdrop is ignored.
+- Reset dialog scroll on every page transition through the pager.
+- DatePicker remains the existing KeyboardDatePicker. No new dependency or package change.
+- The old pager's range expressions are retained. The library draws the page-number window.
+- Old pager-specific data-mnr-bo hooks cannot be forwarded individually through the current Pagination API.
+- The ID input data-mnr-bo hook moves to its immediate wrapper; the Dialog internal close control cannot forward its old hook. Other button hooks are retained through the existing legacy renderer. Review existing automation selectors.
+- The original open expression (including the existing boolean fallback) is preserved, not corrected. The original empty-record difference between desktop and mobile is preserved.
+- Confirm that the existing general confirmation modal can receive focus and appear above the Menora Dialog in the actual application.
+- This is not a generated business-logic refactor. Existing edge cases or bugs are not corrected.
+
+## Required consumer verification
+- Build/lint existing project using its own commands.
+- Verify desktop/mobile, RTL, empty/all-valid/invalid records, dates and leading zero ID values.
+- Verify edit/save, inline delete/confirm/cancel, page boundaries and final record deletion, submitting valid and invalid items.
+- Verify existing request payloads, Redux behavior and analytics in QA; no production test data.
+- Check keyboard access, focus restoration, Escape/close confirmation layering and backdrop.
+- Review data-mnr-bo test selectors and the original vs migrated diff.
+`;
+
+function main() {
+  if (process.argv.length > 2) throw new Error('No arguments needed. Run node menora-poc.mjs.');
+  const root = locateRoot(here);
+  const parser = loadParser(root);
+  const outputs = targets.map(([relative, transform]) => {
+    try {
+      const input = fs.readFileSync(path.join(root, relative), 'utf8');
+      parseCode(parser, input);
+      const output = transform(input, parser);
+      if (typeof output !== 'string' || input === output) throw new Error('No migration output was generated.');
+      parseCode(parser, output);
+      compareCalls(parser, relative, input, output);
+      console.log('Validated:', relative);
+      return [relative, output];
+    } catch (error) {
+      throw new Error(relative + ': ' + error.message);
+    }
+  });
+  // Do not create the output directory until every source and result parses
+  // and every migration and tracked-call check completes successfully.
+  const outputDir = newOutputDir();
+  try {
+    for (const [relative, output] of outputs) {
+      const file = path.join(outputDir, relative);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, output, { encoding: 'utf8', flag: 'wx' });
+    }
+    fs.writeFileSync(path.join(outputDir, 'README.md'), readme, { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    throw new Error('The new output directory may be incomplete: ' + outputDir + '. Original files were not changed. ' + error.message);
+  }
+  console.log('\nGenerated 3 POC files plus README in:\n' + outputDir);
+  console.log('Original source files were not changed. Review the diff before copying files.');
+}
+/**
+ * Transform only the consumer modal's presentation, using the actually installed
+ * source and Babel's JSX AST locations rather than OCR for business expressions.
+ */
+function transformModal(source, parser) {
+  const fail = message => { throw new Error('MultipleEmployeeCompensationEditModal.js: ' + message); };
+  const parse = value => parser.parse(value, { sourceType: 'unambiguous', plugins: ['jsx'] });
+  const ast = parse(source);
+  const top = ast.program.body;
+  const isNode = n => n && typeof n.type === 'string' && Number.isInteger(n.start) && Number.isInteger(n.end);
+  const walk = (n, fn, parents = []) => {
+    if (!isNode(n)) return;
+    fn(n, parents);
+    for (const [k, v] of Object.entries(n)) {
+      if (['loc', 'extra', 'leadingComments', 'trailingComments', 'innerComments'].includes(k)) continue;
+      if (Array.isArray(v)) v.forEach(x => walk(x, fn, [...parents, n]));
+      else if (isNode(v)) walk(v, fn, [...parents, n]);
+    }
+  };
+  const collect = (n, pred) => { const result = []; walk(n, (node, parents) => { if (pred(node, parents)) result.push({ node, parents }); }); return result; };
+  const span = n => source.slice(n.start, n.end);
+  const name = n => n && n.type === 'JSXElement' && n.openingElement.name.type === 'JSXIdentifier' ? n.openingElement.name.name : '';
+  const attr = (n, key) => n.openingElement.attributes.find(a => a.type === 'JSXAttribute' && a.name.name === key);
+  const expression = a => a && a.value && a.value.type === 'JSXExpressionContainer' ? span(a.value.expression) : undefined;
+  const attrText = a => a && a.value && a.value.type === 'StringLiteral' ? a.value.value : undefined;
+  const childSource = n => source.slice(n.openingElement.end, n.closingElement.start);
+  const checkOne = (items, message) => items.length === 1 ? items[0] : fail(message + ' (found ' + items.length + ')');
+  const edit = (value, edits, base = 0) => {
+    const ordered = [...edits].sort((a,b) => b.start - a.start);
+    let end = base + value.length;
+    for (const change of ordered) {
+      if (change.end > end || change.start < base || change.end < change.start) fail('overlapping or out-of-range edits');
+      value = value.slice(0, change.start - base) + change.text + value.slice(change.end - base);
+      end = change.start;
+    }
+    return value;
+  };
+  const component = checkOne(top.flatMap(n => n.type === 'VariableDeclaration' ? n.declarations : []).filter(n => n.id.name === 'MultipleEmployeeCompensationEditModal'), 'expected the original component declaration');
+  if (component.init.type !== 'ArrowFunctionExpression' || component.init.body.type !== 'BlockStatement') fail('unexpected component body');
+  const statements = component.init.body.body;
+  const returnNode = checkOne(statements.filter(n => n.type === 'ReturnStatement'), 'expected one top-level return');
+  const dialogs = collect(returnNode, n => ['Dialog', 'MuiDialog'].includes(name(n)));
+  if (dialogs.length !== 2) fail('expected desktop and mobile original Dialog branches');
+  const exports = top.filter(n => n.type === 'ExportDefaultDeclaration');
+  if (exports.length !== 1 || !span(exports[0]).includes('MultipleEmployeeCompensationEditModal')) fail('original Redux export not found');
+  const businessNames = ['goToPage', 'handleClose', 'deleteRecord', 'handleUpdate', 'submitButton', 'submitReportsToServer'];
+  const prefix = source.slice(component.init.body.start, returnNode.start);
+  for (const business of businessNames) if (!new RegExp('\\b' + business + '\\b').test(prefix)) fail('expected business binding: ' + business);
+
+  // Select one visual subtree and retain the exact pure conditional ancestors
+  // that controlled whether it rendered in the original branch.
+  function guarded(text, target, root, containedInExpression = false) {
+    const path = checkOne(collect(root, n => n === target), 'cannot locate source subtree').parents;
+    for (let i = path.length - 1; i >= 0; i--) {
+      const node = path[i], child = i === path.length - 1 ? target : path[i+1];
+      if (node === root) continue;
+      if (node.type === 'LogicalExpression' && child === node.right) {
+        if (node.operator !== '&&') fail('unsupported render guard: ' + node.operator);
+        text = '{(' + span(node.left) + ') && (' + text.replace(/^\{([\s\S]*)\}$/, '$1') + ')}';
+      } else if (node.type === 'ConditionalExpression' && (child === node.consequent || child === node.alternate)) {
+        const condition = span(node.test);
+        text = '{(' + (child === node.consequent ? condition : '!(' + condition + ')') + ') && (' + text.replace(/^\{([\s\S]*)\}$/, '$1') + ')}';
+      } else if (node.type === 'CallExpression' || node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') {
+        if (!containedInExpression) fail('unexpected callback around extracted render subtree');
+      }
+    }
+    return text;
+  }
+  function itemProjection(branch, itemName) {
+    const result = checkOne(collect(branch, n => name(n) === itemName), 'expected exactly one ' + itemName + ' occurrence per branch');
+    let target = result.node;
+    // Include the map callback and its enclosing JSX expression, preserving
+    // every original key, child prop, and map condition verbatim.
+    const expressions = result.parents.filter(p => p.type === 'JSXExpressionContainer');
+    for (const candidate of expressions) {
+      const jsx = collect(candidate, n => n.type === 'JSXElement');
+      if (jsx.every(r => name(r.node) === itemName)) { target = candidate; break; }
+    }
+    if (itemName === 'ReportsAndApprovalsListItem' && target.type !== 'JSXExpressionContainer') fail('row map has unsupported wrapper; cannot move its keyed row safely');
+    return guarded(span(target), target, branch, target.type === 'JSXExpressionContainer');
+  }
+
+  let desktopCount = 0;
+  const edits = dialogs.map(({node: branch}) => {
+    const isDesktop = collect(branch, n => name(n) === 'FormRow').length === 1;
+    if (isDesktop) desktopCount++;
+    const opened = expression(attr(branch, 'open'));
+    if (!opened) fail('cannot recover exact original open expression');
+    const closeLinks = collect(branch, n => {
+      if (n.type !== 'JSXElement') return false;
+      const handler = expression(attr(n, 'onClick'));
+      return handler && /\bhandleClose\b/.test(handler);
+    });
+    const closeControl = checkOne(closeLinks, 'expected one visible exit-confirmation action').node;
+    const closeHandler = expression(attr(closeControl, 'onClick'));
+    if (!/^\s*(?:handleClose\s*$|\(\s*\)\s*=>)/.test(closeHandler)) fail('close action uses an event or unexpected parameters');
+    const closeLabel = attr(closeControl, 'aria-label');
+    const closeLabelText = closeLabel ? 'closeLabel=' + span(closeLabel.value) : 'closeLabel="סגירה"';
+
+    const titleNodes = collect(branch, (n, parents) => n.type === 'JSXExpressionContainer' && n.expression.type === 'Identifier' && n.expression.name === 'title' && parents[parents.length - 1].type === 'JSXElement');
+    const titleNode = checkOne(titleNodes, 'could not locate exact title content').node;
+    const titlePath = checkOne(collect(branch, n => n === titleNode), 'title location').parents;
+    const titleContainer = [...titlePath].reverse().find(n => ['DialogTitle', 'MuiDialogTitle'].includes(name(n)));
+    // Preserve the optional original subtitle (without inheriting old heading styles).
+    const headings = collect(branch, n => name(n) === 'h2' || ['div','span','p'].includes(name(n)) && /^classes\.h2(?:Mobile)?$/.test(expression(attr(n,'className')) || ''));
+    const subtitle = headings.filter(({node}) => !(node.start <= titleNode.start && node.end >= titleNode.end));
+    // A summary can have its own heading; it is not the dialog subtitle.
+    const headerSubtitles = subtitle.filter(({node,parents}) => !parents.some(n => ['Container','ContainerMobile'].includes(name(n))));
+    if (headerSubtitles.length > 1) fail('multiple non-summary subtitles; cannot locate description safely');
+    let description = '';
+    if (headerSubtitles.length) {
+      const sub = headerSubtitles[0].node;
+      const content = childSource(sub);
+      if (collect(sub, n => n.type === 'JSXElement').length !== 1) fail('unexpected rich subtitle');
+      description = ' description={' + guarded('<>' + content + '</>', sub, branch).replace(/^\{([\s\S]*)\}$/, '$1') + '}';
+    }
+    // If the old title region contains another non-decoration text node
+    // outside the heading/close/subtitle, do not discard it silently.
+    if (titleContainer) {
+      const titleElement = titlePath[titlePath.length - 1];
+      const unaccounted = collect(titleContainer, (n, parents) => (
+        (n.type === 'JSXText' && /\S/.test(n.value)) ||
+        (n.type === 'JSXExpressionContainer' && !parents.some(p => p.type === 'JSXAttribute') && n.expression.type !== 'JSXEmptyExpression' && !collect(n.expression, x => x.type === 'JSXElement' || x.type === 'JSXFragment').length)
+      ) && !parents.some(p => p === titleElement || p === closeControl || headerSubtitles.some(x => x.node === p)));
+      if (unaccounted.length) fail('unrecognized textual content in original DialogTitle');
+    }
+
+    const summary = checkOne(collect(branch, n => name(n) === (isDesktop ? 'Container' : 'ContainerMobile')), 'expected one original status/submit composition').node;
+    const submitControl = checkOne(collect(summary, n => n.type === 'JSXElement' && !!expression(attr(n, 'onClick')) && /\bsubmitButton\b/.test(expression(attr(n, 'onClick')))), 'expected one original submit action').node;
+    const handlerAttrs = submitControl.openingElement.attributes.filter(a => a.type === 'JSXAttribute' && /^(onClick|type|disabled|id|aria-label|aria-controls|aria-expanded|data-.+)$/.test(a.name.name));
+    if (submitControl.openingElement.attributes.some(a => a.type === 'JSXSpreadAttribute')) fail('submit button includes unknown spread props');
+    if (submitControl.openingElement.attributes.some(a => a.type === 'JSXAttribute' && /^on/.test(a.name.name) && a.name.name !== 'onClick')) fail('submit button has additional handlers');
+    // Preserve the original tracking hook, if attached to the visual wrapper.
+    if (!handlerAttrs.some(a => a.name.name === 'data-mnr-bo')) {
+      const hook = checkOne(collect(summary, n => n.type === 'JSXElement' && attr(n, 'data-mnr-bo') && span(attr(n,'data-mnr-bo')).includes('btn-create-excel')), 'submit tracking hook missing or ambiguous').node;
+      handlerAttrs.push(attr(hook,'data-mnr-bo'));
+    }
+    const submitButton = '<PocReportButton ' + handlerAttrs.map(span).join(' ') + '>' + childSource(submitControl) + '</PocReportButton>';
+    const footer = guarded(submitButton, submitControl, branch);
+    // Discard only the legacy decoration wrappers and visual props. Keep
+    // all meaningful source text, expressions and conditions in the summary,
+    // including the original desktop-vs-mobile empty-state discrepancy.
+    const summaryEdits = [];
+    walk(summary, (node, parents) => {
+      if (parents.some(p => p === submitControl || summaryEdits.some(e => e.removeNode === p))) return;
+      if (node === submitControl) {
+        const p = parents[parents.length-1];
+        summaryEdits.push({start:node.start,end:node.end,text: p.type === 'JSXElement' || p.type === 'JSXFragment' ? '{null}' : 'null', removeNode:node});
+        return;
+      }
+      if (node.type !== 'JSXElement') return;
+      const tag = name(node);
+      const classValue = attrText(attr(node,'className')) || '';
+      if (['oval','oval-mobile','inside-oval','inside-oval-mobile'].includes(classValue) && !collect(node, (n, parents) => n.type === 'JSXText' && /\S/.test(n.value) || n.type === 'JSXExpressionContainer' && !parents.some(p=>p.type === 'JSXAttribute')).length) {
+        summaryEdits.push({start: node.start, end: node.end, text: parents[parents.length - 1] && ['JSXElement','JSXFragment'].includes(parents[parents.length - 1].type) ? '{null}' : 'null', removeNode:node});
+        return;
+      }
+      if (tag === 'img' && (/bell/i.test(span(node)) || /img-bell/.test(classValue))) {
+        summaryEdits.push({start:node.start,end:node.end,text: parents[parents.length-1] && ['JSXElement','JSXFragment'].includes(parents[parents.length-1].type) ? '{null}' : 'null',removeNode:node});
+        return;
+      }
+      if (!['Grid','Container','ContainerMobile','div','span','p','h1','h2','h3','PocReportTypography','Typography'].includes(tag)) return;
+      if (node.openingElement.attributes.some(a=>a.type==='JSXSpreadAttribute')) fail('unexpected spread prop in summary');
+      const heading = ['h1','h2','h3'].includes(tag) || ['h1','h2'].includes(classValue);
+      const newTag = heading ? 'PocReportTypography' : tag === 'Typography' || tag === 'PocReportTypography' ? tag : tag === 'span' ? 'span' : 'div';
+      const attributes = node.openingElement.attributes.filter(a => a.type === 'JSXAttribute' && /^(data-.+|aria-.+|id|role|on.+)$/.test(a.name.name));
+      // Only retain semantic CSS hooks in the new, scoped layout.
+      if (classValue && /\b(error-text|text|ctr|ctr-mobile|btn-create-excel|btn-menora)\b/.test(classValue)) attributes.push(attr(node,'className'));
+      if (attr(node,'data-mnr-bo') && span(attr(node,'data-mnr-bo')).includes('btn-create-excel')) {
+        const i = attributes.findIndex(a=>a.name.name==='data-mnr-bo'); if (i!==-1) attributes.splice(i,1);
+      }
+      const opening = '<'+newTag+(heading ? ' as="p" variant="' + (tag === 'h1' || classValue === 'h1' ? 'subheading' : 'body')+'"' : '')+(attributes.length?' '+attributes.map(span).join(' '):'')+(node.openingElement.selfClosing ? ' />' : '>');
+      summaryEdits.push({start:node.openingElement.start,end:node.openingElement.end,text:opening});
+      if (node.closingElement) summaryEdits.push({start:node.closingElement.start,end:node.closingElement.end,text:'</'+newTag+'>'});
+    });
+    const summaryMarkup = edit(span(summary), summaryEdits, summary.start);
+    const alert = '<PocReportAlert severity={totalBadReports ? "error" : ' + (isDesktop ? 'data.length ? "success" : "info"' : '"success"') + '}>' + '<div className="menora-poc-summary">' + summaryMarkup + '</div></PocReportAlert>';
+    const summaryElement = guarded(alert, summary, branch);
+    const rows = itemProjection(branch, 'ReportsAndApprovalsListItem');
+    const pager = itemProjection(branch, 'MultipleEmployeeCompensationEditModalPager');
+
+    // Header comes from the six-cell native table composition; the actions
+    // share one visual column spanning the two original action cells.
+    const listing = isDesktop
+      ? '<PocReportTableContainer className="menora-poc-table-wrap"><PocReportTable size="small" aria-label={title} className="menora-poc-table"><PocReportTableHead><PocReportTableRow>' +
+        ['ת.ז עמית', 'תאריך תחילת עבודה', 'תאריך סיום עבודה', 'סטטוס רשומה'].map(label=>'<PocReportTableCell scope="col">'+label+'</PocReportTableCell>').join('')+
+        '<PocReportTableCell scope="col" colSpan={2}>פעולות</PocReportTableCell></PocReportTableRow></PocReportTableHead><PocReportTableBody>'+rows+'</PocReportTableBody></PocReportTable></PocReportTableContainer>'
+      : '<div className="menora-poc-cards">'+rows+'</div>';
+
+    // Verify no hidden consumer callbacks have been left behind. The exact
+    // JSX of the row/pager and all summary expressions is preserved.
+    const handled = collect(branch, (n, parents) => n.type === 'JSXAttribute' && /^on[A-Z]/.test(n.name.name || '') && !parents.some(p => p === closeControl || p === summary || ['ReportsAndApprovalsListItem','MultipleEmployeeCompensationEditModalPager'].includes(name(p))));
+    if (handled.length) fail('unrecognized callback in replaced Dialog markup: '+handled.map(r=>span(r.node)).join(', '));
+
+    return {start:branch.start,end:branch.end,text:
+      '<PocReportDialog size="large" dir="rtl" open={' + opened + '} onOpenChange={open => { if (!open) (' + closeHandler + ')(); }} closeOnEscape={true} closeOnBackdropClick={false} title={' + span(titleNode.expression) + '} ' + closeLabelText + description +
+      ' footer={' + (footer.startsWith('{') ? '<>' + footer + '</>' : footer) + '}><PocReportContent>' + summaryElement + listing + pager+'</PocReportContent></PocReportDialog>'
+    };
+  });
+  if (desktopCount !== 1) fail('cannot distinguish original desktop and mobile layouts');
+
+  let output = edit(source, edits);
+  // Keep all original functions, hooks and Redux state mapping. Remove only
+  // now-unused visual declarations/imports, which are not consumer logic.
+  const contentStyles = `
+const PocReportContent = styled.div\`
+  display: grid;
+  gap: \${PocSpace4};
+  min-width: 0;
+  color: \${PocColorTextPrimary};
+  .menora-poc-summary {
+    display: grid;
+    gap: \${PocSpace2};
+    min-width: 0;
+  }
+  .menora-poc-summary div:empty { display: none; }
+  .menora-poc-summary .error-text { color: \${PocColorTextDanger}; }
+  .menora-poc-summary .ctr, .menora-poc-summary .ctr-mobile,
+  .menora-poc-summary .text { display: grid; gap: \${PocSpace2}; }
+  .menora-poc-table-wrap {
+    border: 1px solid \${PocColorBorderSubtle};
+    border-radius: \${PocRadiusMedium};
+    max-width: 100%;
+  }
+  .menora-poc-table {
+    min-width: 760px;
+    width: 100%;
+  }
+  .menora-poc-table .MuiTableCell-root {
+    font-family: inherit;
+    color: \${PocColorTextPrimary};
+    text-align: start;
+    border-color: \${PocColorBorderSubtle};
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  .menora-poc-table .MuiTableCell-head {
+    background: \${PocColorSurfaceSubtle};
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .menora-poc-cards { display: grid; gap: \${PocSpace3}; min-width: 0; }
+\`;
+
+`;
+  // Ensure this exact local helper/import namespace is not already in use.
+  if (/\bPocReport(?:Content|Dialog|Alert|Button|Typography|Table)\w*\b/.test(source)) fail('already migrated or local helper name collision');
+  output = 'import { Dialog as PocReportDialog, Alert as PocReportAlert, Button as PocReportButton, Typography as PocReportTypography } from "@menora-ui/components-legacy";\n' +
+    'import { TableContainer as PocReportTableContainer, Table as PocReportTable, TableHead as PocReportTableHead, TableBody as PocReportTableBody, TableRow as PocReportTableRow, TableCell as PocReportTableCell } from "@material-ui/core";\n' +
+    'import { Space2 as PocSpace2, Space3 as PocSpace3, Space4 as PocSpace4, ColorTextPrimary as PocColorTextPrimary, ColorActionDanger as PocColorTextDanger, ColorBorderSubtle as PocColorBorderSubtle, ColorSurfaceSubtle as PocColorSurfaceSubtle, RadiusMedium as PocRadiusMedium } from "@menora-ui/tokens";\n' + output + '\n' + contentStyles;
+
+  // Clean legacy markup-only style declarations. Determine usages from the
+  // parsed source; never rewrite arbitrary business statements.
+  const visualNames = ['classes','useStyles','GlobalStyle','FormRow','CloseBtn','GridTitleStyle','Container','ContainerMobile','ListStyle'];
+  for (let pass=0; pass<visualNames.length; pass++) {
+    const current = parse(output); const deletions = [];
+    walk(current, n => {
+      if (n.type !== 'VariableDeclaration' || n.declarations.length !== 1) return;
+      const d = n.declarations[0], local = d.id.name;
+      if (!visualNames.includes(local)) return;
+      const refs = collect(current, (x, parents) => x !== d.id && (x.type === 'Identifier' || x.type==='JSXIdentifier') && x.name === local && !parents.includes(n));
+      if (refs.length===0) deletions.push({start:n.start,end:n.end,text:''});
+    });
+    if (!deletions.length) break;
+    output = edit(output,deletions);
+  }
+  // Remove unused legacy visual imports and merge exact imports from the same
+  // module. Keep every other original import unchanged.
+  const current = parse(output);
+  const groups = new Map();
+  const imports = current.program.body.filter(n=>n.type==='ImportDeclaration');
+  for (const n of imports) {
+    const path = n.source.value;
+    if (!['@material-ui/core','@material-ui/core/styles','@material-ui/core/DialogTitle','@material-ui/icons/Close','@menora-ui/components-legacy','@menora-ui/tokens','styled-components','../../styles/colorParams'].includes(path)) continue;
+    const values = n.specifiers.filter(s=>collect(current,(x,parents)=> (x.type==='Identifier'||x.type==='JSXIdentifier') && x.name===s.local.name && !parents.some(p=>p.type==='ImportDeclaration')).length>0);
+    const group = groups.get(path) || {nodes:[],specifiers:[]};
+    group.nodes.push(n);
+    group.specifiers.push(...values);
+    groups.set(path,group);
+  }
+  const importEdits = [];
+  for (const [path, group] of groups) {
+    const rendered = group.specifiers;
+    const defaults = rendered.filter(s=>s.type==='ImportDefaultSpecifier');
+    const named = rendered.filter(s=>s.type==='ImportSpecifier');
+    const namespace = rendered.filter(s=>s.type==='ImportNamespaceSpecifier');
+    if (defaults.length>1 || namespace.length>1 || (namespace.length && named.length)) fail('cannot safely merge imports for '+path);
+    const parts = [];
+    if (defaults.length) parts.push(defaults[0].local.name);
+    if (namespace.length) parts.push('* as '+namespace[0].local.name);
+    if (named.length) parts.push('{ '+named.map(s=>output.slice(s.start,s.end)).join(', ')+' }');
+    group.nodes.forEach((n,i)=>importEdits.push({start:n.start,end:n.end,text: i===0 && parts.length ? 'import '+parts.join(', ')+' from '+JSON.stringify(path)+';' : ''}));
+  }
+  output = edit(output,importEdits);
+  parse(output);
+  // Verify that each non-visual statement before the main return survived
+  // verbatim and original Redux export is unmodified.
+  const resultAst = parse(output);
+  const rebuilt = checkOne(resultAst.program.body.flatMap(n=>n.type==='VariableDeclaration'?n.declarations:[]).filter(d=>d.id.name===component.id.name),'migrated component declaration');
+  for (const n of statements.filter(n=>n!==returnNode)) {
+    if (n.type==='VariableDeclaration' && n.declarations.length === 1 && ['classes','GlobalStyle'].includes(n.declarations[0].id.name)) continue;
+    if (!rebuilt.init.body.body.some(x=>output.slice(x.start,x.end)===span(n))) fail('business statement not preserved exactly');
+  }
+  if (!output.includes(span(exports[0]))) fail('Redux export not preserved');
+  return output;
+}
+function transformRow(source, parser) {
+  const fail = m => { throw Error('ReportsAndApprovalsListItem.js: ' + m); };
+  const parse = s => parser.parse(s, { sourceType: 'module', plugins: ['jsx'] });
+  const cut = (s, n) => s.slice(n.start,n.end);
+  const visit = (root, pred) => {
+    const found = [];
+    const walk = n => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (pred(n)) found.push(n);
+      for (const [k,val] of Object.entries(n)) if (!['loc','extra','comments','leadingComments','trailingComments','innerComments','tokens'].includes(k)) walk(val);
+    };
+    walk(root); return found;
+  };
+  const one = (items, what) => { if (items.length !== 1) fail('Expected one ' + what + ', got ' + items.length); return items[0]; };
+  const jsx = n => n && n.type === 'JSXElement' && n.openingElement.name.type === 'JSXIdentifier' ? n.openingElement.name.name : null;
+  const name = a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' ? a.name.name : null;
+  const att = (n, k) => n.openingElement.attributes.find(a => name(a) === k);
+  const getComponent = ast => {
+    const d = one(visit(ast.program.body,n => n.type === 'VariableDeclarator' && n.id.name === 'ReportsAndApprovalsListItem'),'component');
+    if (d.init.body.type !== 'BlockStatement') fail('Unexpected component body');
+    const ret = one(d.init.body.body.filter(n=>n.type==='ReturnStatement'),'component return');
+    return {d,ret};
+  };
+  let edits = [];
+  let desktopSave = null;
+  const change = (n,value) => edits.push({start:n.start,end:n.end,value});
+  const tags = (n,l,r) => {change(n.openingElement,l); if(n.closingElement) change(n.closingElement,r);};
+  const insert = (pos,value) => edits.push({start:pos,end:pos,value});
+  const apply = s => {
+    let last=s.length;
+    for(const e of edits.sort((a,b)=>b.start-a.start || b.end-a.end)) {
+      if (e.end>last) fail('Overlapping edits');
+      s=s.slice(0,e.start)+e.value+s.slice(e.end);last=e.start;
+    }
+    edits=[];return s;
+  };
+  const ast=parse(source), {d,ret}=getComponent(ast);
+  const desktop=one(visit(ret.argument,n=>jsx(n)==='ReportsAndApprovalsListItemStyle'),'desktop row');
+  const mobile=one(visit(ret.argument,n=>jsx(n)==='MobileStyle'),'mobile record');
+  for(const [root, mode] of [[desktop,'desktop'],[mobile,'mobile']]) {
+    const elems=visit(root,n=>n.type==='JSXElement');
+    for(const [prefix,tone,fallback] of [['confirm-delete-record-','danger','אישור מחיקת הרשומה'],['cancel-delete-record-','neutral','ביטול מחיקת הרשומה'],['delete-record-','danger','מחיקת הרשומה'],['update-record-','primary',null]]) {
+      const action=one(elems.filter(n=>{
+        const a=att(n,'data-mnr-bo');
+        if(!a)return false;const v=cut(source,a);
+        return v.includes(prefix)&&(prefix!=='delete-record-'||(!v.includes('confirm-delete-record-')&&!v.includes('cancel-delete-record-')));
+      }),mode+' '+prefix);
+      if(!att(action,'onClick') || !/Button$/.test(jsx(action)||'') || !action.closingElement) fail('Unexpected action control '+prefix);
+      let props=[],label=null;
+      for(const a of action.openingElement.attributes) {
+        const k=name(a);
+        if(k==='aria-label'||k==='label')label=cut(source,a.value);
+        else if(['size','variant','color','tone','style'].includes(k))continue;
+        else if(k&&(['onClick','className','id','disabled','type'].includes(k)||k.startsWith('aria-')||k.startsWith('data-')))props.push(cut(source,a));
+        else fail('Unknown action attr '+k+' for '+prefix);
+      }
+      if(!fallback) {
+        if(mode==='desktop')desktopSave=action;
+        if(label)props.push('aria-label='+label);
+        tags(action,'<PocRowButton size="small" tone="primary" variant="solid" '+props.join(' ')+'>','</PocRowButton>');
+      } else {
+        props.push('label='+(label||JSON.stringify(fallback)));
+        tags(action,'<PocRowIconButton size="small" tone="'+tone+'" '+props.join(' ')+'>','</PocRowIconButton>');
+        // Keep the original consumer-provided delete/confirm/cancel artwork rather than assume
+        // an exported design system delete icon (there is none).
+      }
+    }
+    const input=one(elems.filter(n=>jsx(n)==='TextField'),mode+' ID text field');
+    const native=att(input,'inputProps');
+    if(!input.openingElement.selfClosing||!native||!native.value||native.value.type!=='JSXExpressionContainer'||native.value.expression.type!=='ObjectExpression')fail('Unexpected ID inputProps');
+    let props=[],hook=null,title=null,nativeLabel=null,classes=null,className=null;
+    const seen=new Set();
+    const add=(k,s)=>{if(seen.has(k))fail('Duplicate input prop '+k);seen.add(k);props.push(s);};
+    for(const p of native.value.expression.properties) {
+      if(p.type!=='ObjectProperty'||p.computed)fail('Unsupported ID native property');
+      const k=p.key.type==='StringLiteral'?p.key.value:p.key.name, v=cut(source,p.value);
+      if(k==='data-mnr-bo'){if(!v.includes('input-insured-id-'))fail('Unexpected ID data hook');hook=v;}
+      else if(k==='aria-label')nativeLabel=v;
+      else if(k==='dir')add('inputDir','inputDir={'+v+'}');
+      else if(['maxLength','aria-describedby','aria-labelledby','inputMode','autoComplete'].includes(k))add(k,k+'={'+v+'}');
+      else if(k==='style')continue;
+      else fail('Unsupported native ID property '+k);
+    }
+    if(!hook||!seen.has('maxLength'))fail('Missing native ID hook/limit');
+    for(const a of input.openingElement.attributes) {
+      const k=name(a);
+      if(k==='inputProps')continue;
+      if(k==='classes') {
+        const o=a.value&&a.value.expression;
+        if(!o||o.type!=='ObjectExpression'||o.properties.length!==1||o.properties[0].key.name!=='root')fail('Unexpected input classes');
+        classes=cut(source,o.properties[0].value);continue;
+      }
+      if(k==='title'){title=cut(source,a.value);continue;}
+      if(k==='className'){className=cut(source,a.value);continue;}
+      if(['size','variant','style','margin','fullWidth'].includes(k))continue;
+      if(['id','name','error','value','defaultValue','onChange','onBlur','onFocus','onKeyDown','placeholder','disabled','required','readOnly','type','autoComplete','aria-label','aria-describedby','aria-labelledby'].includes(k))add(k,cut(source,a));
+      else fail('Unsupported ID input attr '+k);
+    }
+    if(!['id','name','error','value','onChange'].every(k=>seen.has(k)))fail('Missing controlled ID props');
+    if(nativeLabel&&seen.has('aria-label'))fail('Conflicting ID accessible names');
+    if(nativeLabel)props.push('aria-label={'+nativeLabel+'}');
+    else if(!seen.has('aria-label'))props.push('aria-label='+(title||'"ת.ז. עמית"'));
+    if(className&&classes)fail('Combined input classes need review');
+    if(className||classes)props.push('className='+(className||'{'+classes+'}'));
+    // Menora Input does not expose arbitrary native data attributes; preserve the legacy hook
+    // on the immediate wrapper rather than bypass the public contract.
+    change(input,'<div className="poc-id-input" data-mnr-bo={'+hook+'}><PocRowInput size="small" fullWidth '+props.join(' ')+' /></div>');
+  }
+  const branches=desktop.children.filter(n=>n.type!=='JSXText'||n.value.trim()).map(n=>n.type==='JSXExpressionContainer'?n.expression:null);
+  if(branches.length!==2||!branches.every(n=>n&&n.type==='LogicalExpression'&&n.operator==='&&'))fail('Unexpected desktop branches');
+  const deletion=one(branches.filter(n=>n.left.type==='Identifier'&&n.left.name==='showDeleteWindow'),'desktop confirmation branch');
+  const normal=one(branches.filter(n=>n.left.type==='UnaryExpression'&&n.left.operator==='!'&&n.left.argument.name==='showDeleteWindow'),'desktop normal branch');
+  if(jsx(deletion.right)!=='Grid'||jsx(normal.right)!=='Grid')fail('Unexpected desktop grid roots');
+  insert(deletion.right.start,'<TableCell colSpan={6} className="poc-delete-cell">');
+  insert(deletion.right.end,'</TableCell>');
+  tags(normal.right,'<>','</>');
+  const allCells=visit(normal.right,n=>jsx(n)==='Grid').filter(n=>n!==normal.right);
+  const cellSet=new Set(allCells);
+  for(const c of allCells) {
+    if(!att(c,'item')||att(c,'container')||!c.closingElement||visit(c.children,n=>jsx(n)==='Grid').length)fail('Nested/non-cell Grid');
+    const attrs=[];
+    for(const a of c.openingElement.attributes) {
+      const k=name(a);
+      if(['item','xs','sm','md','lg','xl','spacing','direction','alignItems','justify','alignContent'].includes(k))continue;
+      if(k&&(['className','id','key'].includes(k)||k.startsWith('data-')||k.startsWith('aria-')))attrs.push(cut(source,a));
+      else fail('Unexpected cell attr '+k);
+    }
+    tags(c,'<TableCell'+(attrs.length?' '+attrs.join(' '):'')+'>','</TableCell>');
+  }
+  function counts(n) {
+    if(cellSet.has(n))return [1];
+    if(n.type==='JSXText')return n.value.trim()?fail('Direct table row text'):[0];
+    if(n.type==='JSXEmptyExpression'||n.type==='NullLiteral'||(n.type==='BooleanLiteral'&&!n.value))return [0];
+    if(n.type==='JSXExpressionContainer')return counts(n.expression);
+    if(n.type==='ConditionalExpression')return [...new Set([...counts(n.consequent),...counts(n.alternate)])];
+    if(n.type==='LogicalExpression'&&n.operator==='&&')return [...new Set([0,...counts(n.right)])];
+    if(n===normal.right||n.type==='JSXFragment'||jsx(n)==='MuiPickersUtilsProvider'||(n.type==='JSXElement'&&n.openingElement.name.type==='JSXMemberExpression'&&n.openingElement.name.object.name==='React'&&n.openingElement.name.property.name==='Fragment'))return n.children.reduce((s,c)=>[...new Set(s.flatMap(x=>counts(c).map(y=>x+y)))],[0]);
+    fail('Unexpected table child '+(jsx(n)||n.type));
+  }
+  // The source's save-action guard already defines the rows requiring correction.
+  // Duplicate it only when it is a pure logical/member comparison: this is display metadata,
+  // not a new validation condition or business branch.
+  if(desktopSave) {
+    const condition=visit(normal.right,n=>n.type==='ConditionalExpression'&&visit(n.consequent,c=>c===desktopSave).length===1);
+    if(condition.length===1) {
+      const test=condition[0].test;
+      const unsupported=visit(test,n=>n.type&& !['LogicalExpression','BinaryExpression','MemberExpression','Identifier','StringLiteral','BooleanLiteral','NumericLiteral'].includes(n.type));
+      if(!unsupported.length && !desktop.openingElement.attributes.length) {
+        tags(desktop,'<ReportsAndApprovalsListItemStyle data-invalid={('+cut(source,test)+') || undefined}>','</ReportsAndApprovalsListItemStyle>');
+      }
+    }
+  }
+  const widths=counts(normal.right);
+  if(widths.length!==1||widths[0]!==6)fail('Expected six cells in every branch, got '+widths.join(','));
+  // Replace only styled-component expressions, keeping all class-dependent JSX and focus logic.
+  const style = (head,body)=>head+'`'+body+'`';
+  const common = `
+    .sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;}
+    .MuiFormHelperText-root.Mui-error{display:none;}
+    .MuiFormControl-root,.MuiInputBase-root,.poc-id-input{width:100%;min-width:0;}
+    .MuiInputBase-input{min-width:0;width:100%;}
+    .error{color:\${PocRowTokens.ColorActionDanger};}
+    .color-green{color:\${PocRowTokens.ColorTextPrimary};}
+    .delete-action-buttons{display:flex;align-items:center;gap:\${PocRowTokens.Space1};}
+    .delete-title{color:\${PocRowTokens.ColorTextPrimary};text-align:center;}
+    button img{display:block;max-width:100%;max-height:100%;}
+  `;
+  const styles={
+    GridRowStyle:style('styled.div','display:flex;align-items:center;min-width:0;overflow-wrap:anywhere;.editable-input{width:100%;}'),
+    ReportsAndApprovalsListItemStyle:style('styled(TableRow)',`
+      background:\${PocRowTokens.ColorSurfaceDefault};
+      & > .MuiTableCell-root{color:\${PocRowTokens.ColorTextPrimary};padding:\${PocRowTokens.Space3};border-color:\${PocRowTokens.ColorBorderSubtle};vertical-align:middle;text-align:start;overflow-wrap:anywhere;}
+      &[data-invalid]{background:\${PocRowTokens.ColorSurfaceDangerSubtle};}
+      & > .poc-delete-cell{background:\${PocRowTokens.ColorSurfaceDangerSubtle};}
+      .delete-action-buttons{justify-content:flex-end;}
+      ${common}`),
+    MobileStyle:style('styled.div',`
+      width:100%;min-width:0;box-sizing:border-box;
+      .container{display:flex;flex-direction:column;background:\${PocRowTokens.ColorSurfaceDefault};border:1px solid \${PocRowTokens.ColorBorderSubtle};border-radius:\${PocRowTokens.RadiusMedium};padding:\${PocRowTokens.Space4};margin:\${PocRowTokens.Space3} 0;min-width:0;box-sizing:border-box;}
+      .title{font-size:\${PocRowTokens.TypeCaptionFontSize};line-height:\${PocRowTokens.TypeCaptionLineHeight};color:\${PocRowTokens.ColorTextSecondary};min-width:0;}
+      .value{font-size:\${PocRowTokens.TypeBodyFontSize};line-height:\${PocRowTokens.TypeBodyLineHeight};color:\${PocRowTokens.ColorTextPrimary};overflow-wrap:anywhere;min-width:0;}
+      .status{background:\${PocRowTokens.ColorSurfaceSubtle};}
+      .delete{background:\${PocRowTokens.ColorSurfaceDangerSubtle};border-radius:\${PocRowTokens.RadiusMedium};width:100%;box-sizing:border-box;padding:\${PocRowTokens.Space3};}
+      .delete-action-buttons{justify-content:center;}
+      .delete-btn{justify-content:flex-end;}
+      .hr-delete{width:100%;border:0;border-top:1px solid \${PocRowTokens.ColorBorderSubtle};}
+      .insured-id,.editable-input{min-width:0;}
+      ${common}`)
+  };
+  for(const [k,v] of Object.entries(styles)) {
+    const decl=one(visit(ast.program.body,n=>n.type==='VariableDeclarator'&&n.id.name===k),k);
+    if(!decl.init||decl.init.type!=='TaggedTemplateExpression'||decl.init.tag.type!=='MemberExpression'||decl.init.tag.object.name!=='styled'||decl.init.tag.property.name!=='div')fail('Unexpected '+k+' definition');
+    change(decl.init,v);
+  }
+  let result=apply(source);
+  const inter=parse(result);
+  const imports=inter.program.body.filter(n=>n.type==='ImportDeclaration');
+  const nonImports=inter.program.body.filter(n=>n.type!=='ImportDeclaration');
+  const packages={
+    '@material-ui/core':['TableRow','TableCell'],
+    '@menora-ui/components-legacy':['Button as PocRowButton','IconButton as PocRowIconButton','Input as PocRowInput']
+  };
+  for(const imp of imports) {
+    const path=imp.source.value;
+    if(!Object.prototype.hasOwnProperty.call(packages,path)&&!['@menora-ui/components','../../styles/colorParams','../../styles/ColorParams'].includes(path))continue;
+    const remain=imp.specifiers.filter(spec=>visit(nonImports,n=>['Identifier','JSXIdentifier'].includes(n.type)&&n.name===spec.local.name).length>0);
+    if(Object.prototype.hasOwnProperty.call(packages,path)) {
+      if(remain.some(spec=>spec.type!=='ImportSpecifier'))fail('Unexpected import from '+path);
+      for(const spec of remain) {
+        const raw=cut(result,spec);
+        if(!packages[path].includes(raw))packages[path].push(raw);
+      }
+      change(imp,'');
+    } else if(!remain.length)change(imp,'');
+    else if(remain.length!==imp.specifiers.length&&remain.every(spec=>spec.type==='ImportSpecifier'))change(imp,'import { '+remain.map(spec=>cut(result,spec)).join(', ')+' } from '+cut(result,imp.source)+';');
+  }
+  result=[
+    ...Object.entries(packages).map(([path,specs])=>'import { '+specs.join(', ')+' } from '+JSON.stringify(path)+';'),
+    'import * as PocRowTokens from "@menora-ui/tokens";',
+    '',
+  ].join('\n')+apply(result);
+  const finalAst=parse(result), last=getComponent(finalAst);
+  if(result.slice(last.d.start,last.ret.start)!==source.slice(d.start,ret.start))fail('Business prefix changed');
+  const preserve=(tree,s)=>visit(tree.program.body,n=>(n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name==='mapToState'))||n.type==='ExportDefaultDeclaration').map(n=>cut(s,n));
+  if(JSON.stringify(preserve(ast,source))!==JSON.stringify(preserve(finalAst,result)))fail('Redux mapping changed');
+  const pickers=(tree,s)=>visit(tree,n=>jsx(n)==='KeyboardDatePicker').map(n=>cut(s,n));
+  const old=pickers(ret.argument,source), now=pickers(last.ret.argument,result);
+  if(old.length!==4||JSON.stringify(old)!==JSON.stringify(now))fail('DatePicker markup changed or incomplete');
+  const handlers=(tree,s)=>visit(tree,n=>n.type==='JSXAttribute'&&['onClick','onChange','onBlur','onFocus','onKeyDown'].includes(name(n))).map(n=>cut(s,n)).sort();
+  if(JSON.stringify(handlers(ret.argument,source))!==JSON.stringify(handlers(last.ret.argument,result)))fail('Original event handler changed');
+  return result.replace(/\r?\n/g,source.includes('\r\n')?'\r\n':'\n');
+}
+function transformPager(source, parser) {
+  const ast = parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
+  const body = ast.program.body;
+  const name = 'MultipleEmployeeCompensationEditModalPager';
+  const component = body.flatMap(node => node.type === 'VariableDeclaration' ? node.declarations : [])
+    .find(node => node.id.name === name);
+  if (!component || component.init.type !== 'ArrowFunctionExpression') {
+    throw new Error('Pager: expected original component was not found.');
+  }
+  const statements = component.init.body.body;
+  const effect = statements.find(node => node.type === 'ExpressionStatement' &&
+    node.expression.type === 'CallExpression' && node.expression.callee.name === 'useEffect');
+  if (!effect) throw new Error('Pager: original display effect not found.');
+  const effectStatements = effect.expression.arguments[0].body.body;
+  const start = effectStatements[0];
+  const end = effectStatements[1];
+  const isSetter = (node, setter) => node && node.type === 'ExpressionStatement' &&
+    node.expression.type === 'CallExpression' && node.expression.callee.name === setter &&
+    node.expression.arguments.length === 1;
+  if (!isSetter(start, 'setStartRecordOnPage') || !end || end.type !== 'IfStatement' ||
+    end.consequent.type !== 'BlockStatement' || end.alternate?.type !== 'BlockStatement' ||
+    end.consequent.body.length !== 1 || end.alternate.body.length !== 1 ||
+    !isSetter(end.consequent.body[0], 'setEndRecordOnPage') ||
+    !isSetter(end.alternate.body[0], 'setEndRecordOnPage')) {
+    throw new Error('Pager: range calculation differs from the reviewed version.');
+  }
+  const raw = node => source.slice(node.start, node.end);
+  const startExpr = raw(start.expression.arguments[0]);
+  const endTest = raw(end.test);
+  const endTrue = raw(end.consequent.body[0].expression.arguments[0]);
+  const endFalse = raw(end.alternate.body[0].expression.arguments[0]);
+  if (!source.includes('props.goToPage(') || !source.includes('props.currentPage') ||
+      !source.includes('multiple-employee-compensation-edit-modal-listing-text')) {
+    // Accept formatting with whitespace between callback and opening paren.
+    if (!/props\.goToPage\s*\(/.test(source) || !source.includes('props.currentPage') ||
+      !source.includes('multiple-employee-compensation-edit-modal-listing-text')) {
+      throw new Error('Pager: page navigation or range marker not found.');
+    }
+  }
+  return `import React, { useRef } from 'react';
+import { Pagination } from '@menora-ui/components-legacy';
+
+const MultipleEmployeeCompensationEditModalPager = props => {
+  const pagerRef = useRef(null);
+  // Keep the original range calculation; only its presentation changes.
+  const startRecordOnPage = ${startExpr};
+  const endRecordOnPage = (${endTest}) ? (${endTrue}) : (${endFalse});
+
+  const handlePageChange = nextPage => {
+    // Menora uses zero-based pages; the consumer uses one-based pages.
+    props.goToPage(nextPage + 1);
+    // Reset only the scroll container belonging to this dialog.
+    let parent = pagerRef.current && pagerRef.current.parentElement;
+    while (parent) {
+      if (/^(auto|scroll)$/.test(window.getComputedStyle(parent).overflowY)) {
+        parent.scrollTop = 0;
+        break;
+      }
+      if (parent.getAttribute('role') === 'dialog') break;
+      parent = parent.parentElement;
+    }
+  };
+
+  const ariaLabels = {
+    first: 'דף ראשון',
+    previous: 'דף קודם',
+    next: 'דף הבא',
+    last: 'דף אחרון'
+  };
+
+  return (
+    <div ref={pagerRef} dir="rtl">
+      <Pagination
+        variant="numbered"
+        count={props.totalReports}
+        page={props.currentPage - 1}
+        rowsPerPage={props.totalShowRecordsOnPage}
+        rowsPerPageOptions={[props.totalShowRecordsOnPage]}
+        showFirstButton
+        showLastButton
+        labelRowsPerPage="רשומות בעמוד"
+        labelDisplayedRows={() => 'מציג ' + startRecordOnPage + '-' + endRecordOnPage + ' רשומות מתוך ' + props.totalReports}
+        getItemAriaLabel={action => ariaLabels[action]}
+        getPageAriaLabel={pageNumber => 'דף מספר ' + pageNumber}
+        onPageChange={handlePageChange}
+        onRowsPerPageChange={() => {}}
+      />
+    </div>
+  );
+};
+
+export default MultipleEmployeeCompensationEditModalPager;
+`;
+}
+
+try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
