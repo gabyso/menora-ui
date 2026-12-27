@@ -16,7 +16,6 @@ import {
   setCommisionedReports,
 } from "../../redux/actions";
 import { BAM_CONFIG } from "../../../globals";
-import Typography from "@material-ui/core/Typography";
 import styled from "styled-components";
 import {
   Accordion,
@@ -25,6 +24,7 @@ import {
   Loader,
   RadioGroup,
   Tabs,
+  Typography,
 } from "@menora-ui/components-legacy";
 import {
   ColorTextPrimary,
@@ -32,9 +32,6 @@ import {
   Space3,
   Space4,
   Space6,
-  TypeSubheadingFontSize,
-  TypeSubheadingFontWeight,
-  TypeSubheadingLineHeight,
 } from "@menora-ui/tokens";
 
 const PRODUCTS = [
@@ -51,14 +48,6 @@ const SETTINGS = "reports-settings";
 const PRODUCT_GROUP_ID = "reports-product";
 const REPORT_HEADING_ID = "reports-type-heading";
 const REPORT_TAB_ID = (index) => `product-select-report-click-${index}`;
-
-const headingStyle = {
-  fontFamily: "inherit",
-  fontSize: TypeSubheadingFontSize,
-  fontWeight: TypeSubheadingFontWeight,
-  lineHeight: TypeSubheadingLineHeight,
-  color: ColorTextPrimary,
-};
 
 const ReportsAndApprovals = (props) => {
   const [selectedRadioButton, setSelectedRadioButton] = useState(
@@ -495,9 +484,9 @@ const ReportsAndApprovals = (props) => {
                       name={PRODUCT_GROUP_ID}
                       label={
                         <Typography
-                          component="span"
-                          variant="inherit"
-                          style={headingStyle}
+                          as="span"
+                          variant="subheading"
+                          className="reports-heading"
                           data-mnr-bo="choose-product-title"
                         >
                           בחירת מוצר
@@ -520,9 +509,9 @@ const ReportsAndApprovals = (props) => {
                   >
                     <Typography
                       id={REPORT_HEADING_ID}
-                      component="h3"
-                      variant="inherit"
-                      style={headingStyle}
+                      as="h3"
+                      variant="subheading"
+                      className="reports-heading"
                       data-mnr-bo="product-select-header-title"
                     >
                       בחירת סוג דו״ח למוצר הנבחר
@@ -534,6 +523,7 @@ const ReportsAndApprovals = (props) => {
                         label="בחירת סוג דו״ח למוצר הנבחר"
                         variant="underline"
                         orientation="horizontal"
+                        fullWidth
                         activationMode="manual"
                         value={
                           desktopTabIndex < 0
@@ -580,6 +570,10 @@ const ReportsAndApprovalsStyle = styled.div`
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+
+  .reports-heading {
+    color: ${ColorTextPrimary};
+  }
 
   .reports-settings {
     display: grid;
