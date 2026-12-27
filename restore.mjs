@@ -1,270 +1,272 @@
 #!/usr/bin/env node
-import { createHash } from 'node:crypto';
-import { inflateRawSync } from 'node:zlib';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Menora UI: transfer only the opt-in fullWidth Tabs change.
+// Run from the workspace root: node restore.mjs --check; node restore.mjs
+// No dependencies, network, staging, commits, deletes or package installation.
+import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 
-// Integrity manifest for the actual source files (UTF-8, LF).
-// Envelope text and final newline outside the file sections are not hashed.
-const expectedFiles = {
-  'part-01.txt': {
-    '.changeset/data-table-loading-guard.md':
-      '60c8b1fc5520599883e2f0bf49fc60e3a04a4c62e14d90bd79fc4e30b3f2c991',
-    '.changeset/legacy-tabs.md': '70f136b0115b5848b56d305b41d8d7265a81e73c1bde1e91e824d6978ceb4d83',
-    '.github/copilot-instructions.md':
-      '467a6a00a6336ec1a0ef3e7df7f1d95fdf1439df7cf9f2cf832ddc8e989ff224',
-    'AGENTS.md': '5024846d5bdb9f8bc2ebd50179f75d32f36d792a34730c03f1c8184a71cf475d',
-    'apps/compat-mui5/check-ssr.mjs':
-      '31f33856ff6e09e5224b5048a8e2f51e27f45e62abef7366800c97185848c5ef',
-    'docs/compatibility.md': '6c8f45c0426cd02091f13868ec24bfa10207db9b4119fe32578f8fc6f1f7a291',
-    'docs/component-architecture.md':
-      '34c168a4b2b70cd576dfcc0bf93133c5e718b21f0333af0b48eef53860137c56',
-    'docs/design-handoff/README.md':
-      '6ce2c98fa6c1300f209e6b54504dbcd56df6c3052492df335e7a86fcf2a12c3d',
-    'docs/design-handoff/delta-v2.md':
-      'bc872227c68bad6fd42d116b050b81871877ac8199e72c500d1960c82978e766',
-    'docs/skills-copy/change-verification/SKILL.md':
-      'a240aa6501477ff66997f258d6f35f2d4fa9323341b9aca77a0d20791d52b484',
-    'docs/skills-copy/compatibility-review/SKILL.md':
-      'f7637c9b7be66a1d8d6eeeff2dda73b9fa980dc6da56cb498142aa39334293e0',
-    'docs/skills-copy/component-workflow/SKILL.md':
-      '2995144dbd1cec37920876cc6f5cb4510a5ff3676d580a8898a805fcd4577eea',
-    'eslint.config.mjs': '43e0e9f447bfc35bf88e4f32ac2fcec1728b18f69db86583fa28bce00b2cacce',
-    'legacy/components/src/autocomplete/autocomplete.tsx':
-      '796d7cc12e6062ca12d10df83508fdfb91025861c4d58814eab766e76e15ca3d',
-    'legacy/components/src/autocomplete/index.ts':
-      'a091d40e636496130d48f8d6ea644a53ba4b8af4866c9691dc50fc0b13005b99',
-    'legacy/components/src/card/card.tsx':
-      '0db16f112bc362801726a7aa0bac3385f2c08ad7fe8861e21ed5292da1bb6ea5',
-    'legacy/components/src/card/index.ts':
-      '474b4e4fe233beb43bd07ef508a10ac2a1f23dc6fd37eb0b540e5298db9c05fc',
-    'legacy/components/src/choice-field/choice-field.tsx':
-      '82270e96b1df5652a6285878a298a27f351188ffdbbb86100c2811ab96fc9f4f',
-    'legacy/components/src/choice-field/index.ts':
-      '356ee5c0bf214ce766439cacc97ad0fb36361e8d9492e08f884e16a08b9a0130',
-    'legacy/components/src/client-id/client-id.ts':
-      '02f842d50379236b3db3fd6de76964bdb2a69694a67bde8cd1cb3a12d2175dfb',
-    'legacy/components/src/client-id/index.ts':
-      '36838be868cbe193dcee86c59b9932e29a3cfe7d99c79b931f090cdf01eccb99',
-    'legacy/components/src/data-table/data-table.tsx':
-      '0ad1daaba9efebb8a5be00b44b2b8ac0e57e2af8c618d9c72e000cf4e826c6e1',
-    'legacy/components/src/data-table/index.ts':
-      '4e347cc5f761120113da6f4d400d1be62d7f8a1e88e7ef8ace494d7e61a49d31',
-    'legacy/components/src/dialog/dialog.tsx':
-      'db67571658ec229574ae21b00c68a874c51532c465f6b910dad22d6d3c8958ba',
-    'legacy/components/src/dialog/index.ts':
-      'df2243227932e433576e18655b019aebe6fd80992b36fd20b6c140381f174f29',
-    'legacy/components/src/disclosure/disclosure.tsx':
-      '7016a68bd8f934a5b1bd6e68ff862a204202434f3bffc9274553be1264023b2e',
-    'legacy/components/src/disclosure/index.ts':
-      'ecd804bfaa469dfcd70d8bb0c7c560acb7e62b199c230bf21f3666d49f5324d0',
-    'legacy/components/src/drawer/drawer.tsx':
-      'b2fef8ff1be167d96f5bb4aec6c2874364537e2d3a77fd4ac2ee0668f3c00ef6',
-    'legacy/components/src/drawer/index.ts':
-      '9ee9cf182a94540efc99cc6935b10c258fad9661a81db9a5feeae99561080aee',
-    'legacy/components/src/header/header.tsx':
-      '9e79fa11b32db3d07be6ebbc2b5a3d987cfa2c038280f33014e33b2aaf3c6b3b',
-    'legacy/components/src/header/index.ts':
-      '295ee152bf9cb420f138bbbd8a44a0fc3b7f0868ecba20c6143c561fa6121bb5',
-    'legacy/components/src/index.ts':
-      'f1a62e1eb27675778c81354958959618776a5b469a546f6e79a0a96510bb7128',
-    'legacy/components/src/menu/index.ts':
-      '548a718aa8eac5c50b66e97660e65d25e39aff55e37eb9ac931127a159ed8bd6',
-    'legacy/components/src/menu/menu.tsx':
-      '5ac1f8df8436bd4b0ad57ae073c6de52f4d79fa158e413e884e6dbe1dc90c84a',
-    'legacy/components/src/modal-surface/index.ts':
-      '7994dd67c40439088e4679a940ecf85aeeb89cff0a6b0a6801c44966fad3b4b0',
-    'legacy/components/src/modal-surface/modal-surface.tsx':
-      '1e36d2ef2ff40edc87bd0ff88b19f5b146a3bf50fb616f97eccf52cc0d6977dd',
-    'legacy/components/src/nested-list/index.ts':
-      '4f4ba54f38eab9250277c79f3b23c799d2286b3b754ee88cc0fff57e03552640',
-    'legacy/components/src/nested-list/nested-list.tsx':
-      '49c9638fa9bf9aa0bee01c1937a2b2ebe112682c8cf98ca6594ade86e649fe3f',
-    'legacy/components/src/pagination/index.ts':
-      '8818f383e361caf2cd004cf9678c080cbf072f2211c14ff22ae7d967dbb55b84',
-    'legacy/components/src/pagination/pagination.tsx':
-      '9bb54cdbb71c2df931b6690dba95f1a91404b177ba33a83a0ff3a3a81755307f',
-    'legacy/components/src/select/index.ts':
-      '1db6c6030fa1b6a880cf2544f582a603a825eaa7e16576a9f9f885fb724ae5d4',
-    'legacy/components/src/select/select.tsx':
-      '682757e00044bbdb17b0d76f89e3437685bc38a9f660629bde5928433401d68f',
-    'legacy/components/src/sidebar/index.ts':
-      '8bbb4f9093426be96c22a3d8a8cccdd384266427aab78479218c6129fb8ce9a9',
-    'legacy/components/src/sidebar/sidebar.tsx':
-      '6cd7b9e87599d34d460a53e8d1cedfe601ed763e187775dbbdb300d8259a960a',
-    'legacy/components/src/tabs/index.ts':
-      '2c50036f6780915e107e33af714ab0c572803c3fd34724ec29ecb49efd4f3343',
-    'legacy/components/src/tabs/tabs.test.tsx':
-      '56bcbdc8555dc6401adb379fda7b1706ba0d2c8aecc3f81243013d7a4d55bb84',
-    'legacy/components/src/tabs/tabs.tsx':
-      'aa08d0c6f324e7a466944c227c8dc4c548eec641f554e8184971602c5d179d28',
-    'package.json': 'd9d79cab08013100a96e25abd6776a7474e4bd377c8a6cb78594f809050025d3',
-    'packages/components/src/data-table/data-table.test.tsx':
-      '485cfb2329bcbefc7577a7268c3c9bdf3b0824a2016ae6dc940a25114a7a05aa',
-    'packages/components/src/data-table/data-table.tsx':
-      '4feb829dc57c64a3c19d55f3a7f2e3b26118a4a2ee8001093665fbcea871940d',
-    'packages/components/src/sidebar/sidebar.tsx':
-      'af572dc66a87ca06ecf94a0ffd7061e1ba0f29d06e6653ee2fa46ba33fe7adad',
-    'packages/styles/src/index.ts':
-      '0c9da52ccb4354c4291b1f9a4602d955f47e70c94894b5fdf8c7e2713b64396e',
-    'packages/styles/src/sidebar/index.ts':
-      '0a4a53ff35fb8ab7b7360f1063040ca33c1e32c6e518bf30be12da21d8819379',
-    'packages/styles/src/sidebar/sidebar.styles.ts':
-      'dcaba9fd01bc470d74348067279841e286cee434e8da6529119f2dbc31286597',
-    'scripts/check-legacy-runtime.mjs':
-      '3101a840ee91631ef3314e3551605bf5b953fb9fe640faaa7ffcf9cce0eac6fd',
-    'scripts/check-public-api.mjs':
-      '53039ba40417f60fc842a29423064a418fbf080dbd340022c3e6262c21454610',
-    'scripts/public-api-policy.json':
-      'afce08967f29c9a5d09fc9e3d3b2381131b6d5b265aebba351042fe146cb902d',
-  },
-};
-
-// Original whitespace layout for each transfer part.
-const originalLayouts = {
-  'part-01.txt':
-    '3VfriishDBYRERmGUspyKKUs+/7v6MndRKeH/X2y2xlvibl8iU4aaSSgkfxbBo3GOjmSWzS29RuntXQfEZcyUSlFXgvBWJVmbUC991ZnvxMdSPiyucCxMbTZYO7zPI+uY9VtnnKwOBo77G/p+r+FPfC4TqM/7ZE/6J9+SX/rvkP9B5r6qMxgXGl7oe/UcmceW3u3/SrqzsTVhx+cMCKvYmQOb3uvU160lwEoIirZiPBQ8VcQYpXelQZwmYCPH5n4iaMf/UCkHIIsmio6xQPcOc9bHCAefIZFJyL3vAkREHF+2qZG5UhLf5CugxUNPbK7osq9caoQ4c6oI+wJvzs+T51DjTAhJL84K0Qlh57EuAsqsVkHmXXFJesDG7XTlSwIB5oxMudyNQNOUhYtOMiJJ1qAroMltKvKxKA6JRgqrGYt5meXSDkl63gEhURbKxUqmxU0mYsZa60VilU7tMxg6G/3xxfSn+fr9Xr++XrcIQ53GYTRJ/x/PbDxhBXv9xsWwTJaiJYjP3egRU9mfrDE1/v75+fnG7lE2uv5estGs951ga2PE5noBswXVnLQrY2BGnxnL0VelSp8xLDwkrKFXIBcvPPIdabhkhEpAszNhZThJgGK8InqSP4BVNkbgn1y7AOcCPRlvgouUnAYTAJYlkp40Y9OVUt0JJesTuayYychEdadxq9eow81aWxZ4wXJpIsXBKGMVjsmqcHEiG0X2JhZrHkgSUaKpJAoq//d3sLC9co2xh1Pzm7CZdvirgpMGGWHFNGac+1U5WVNEBWzmy2pTu2kZUqjnTUioqcr/3UB8gxFcS5tiydFg3GJV+8zTYpPdX0S34II0fyDqqhN6d/1QbDu/y7yM+c/BtbHtnAoJKmme2iwd9HC6vRBPShdmGOSgv0i0TcsYbSkuYHywnt6kvss0qpEx7EcWPC7g78mdava1hPlTPSHO2vsTy3ZGH2oHL6guLsJmcegrHrnzXEJiXLwqnIGBVnSKFKnp4iPJ15OXlOn3nbe/QeHXTgufg/odgXl20TxKv8TrRePEFi9xlVHpVy1ueXmims3UAi6lt+2RqLq75kSe4GfJo6eEpmOpV1dV0oFJZUwr0BnGQJ3u4nz/slAg5WLPsX8g77QakSepqP7UAM36fFeJNmp2Cv6+QrP9wrmYXcVufhjIWjVJksZ2BpyReSB+dYTedhaKqHy7WkR0Cm9wPCHBV1kStjU09CpODdmk2UPun3Fj1VcpeVAxquaETcaRRxVt9qUEt+nZnC367opUVvVU99K7KwVWUFMmANdtQjxFiLKvlVKcfJL1RBVBtPA+iJlNVOXl2JLVGGMshFS3sqvyAACTH8B',
-};
-const originalPartHashes = {
-  'part-01.txt': '2f690326295ad305dbd1caf10420c368a9749ca35c9336d29b71e54b76d32669',
-};
-
-const filesToDelete = [];
-
-const inputDir = dirname(fileURLToPath(import.meta.url));
-const outputDir = process.argv[2] ? resolve(process.argv[2]) : join(inputDir, 'restored-r4-to-r6');
-
-function validatePath(path) {
-  const segments = path.split('/');
-  if (
-    segments.some(
-      (segment) =>
-        !segment || segment === '.' || segment === '..' || !/^[a-zA-Z0-9._-]+$/.test(segment),
-    )
-  ) {
-    throw new Error(`Unsafe relative path: ${path}`);
-  }
-}
-
-function decodeText(bytes) {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-    return new TextDecoder('utf-16le', { fatal: true }).decode(bytes);
-  }
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-    return new TextDecoder('utf-16be', { fatal: true }).decode(bytes);
-  }
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-}
-
-function restoreLayout(name, text) {
-  const hash = (value) => createHash('sha256').update(value, 'utf8').digest('hex');
-  if (hash(text) === originalPartHashes[name]) {
-    return text;
-  }
-
-  const layout = inflateRawSync(Buffer.from(originalLayouts[name], 'base64'));
-  const lines = text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const required = layout.filter((indent) => indent !== 255).length;
-  if (lines.length !== required) {
-    return text;
-  }
-
-  let cursor = 0;
-  const restored =
-    Array.from(layout, (indent) =>
-      indent === 255 ? '' : ' '.repeat(indent) + lines[cursor++],
-    ).join('\n') + '\n';
-
-  // Accept the restoration only when the original complete part matches exactly.
-  return hash(restored) === originalPartHashes[name] ? restored : text;
-}
-
-async function readPart(name, expected) {
-  const normalized = decodeText(await readFile(join(inputDir, name)))
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n/g, '\n');
-  const text = restoreLayout(name, normalized);
-
-  // Accept CRLF, BOM, surrounding envelope differences, and EOF after END FILE.
-  // The content between markers must still match the original, byte for byte
-  // after line-ending normalization.
-  const pattern =
-    /^===== BEGIN FILE: ([^\n]+?) =====[ \t]*\n([\s\S]*?)^===== END FILE: \1 =====[ \t]*(?:\n|$)/gm;
-  const entries = Array.from(text.matchAll(pattern), ([, path, content]) => ({ path, content }));
-  const expectedPaths = Object.keys(expected);
-  if (entries.length !== expectedPaths.length) {
-    throw new Error(
-      `${name}: expected ${expectedPaths.length} complete file sections, found ${entries.length}. Check the BEGIN FILE and END FILE markers.`,
-    );
-  }
-
-  const seen = new Set();
-  for (const { path, content } of entries) {
-    validatePath(path);
-    if (!Object.prototype.hasOwnProperty.call(expected, path) || seen.has(path)) {
-      throw new Error(`${name}: unexpected or duplicate file: ${path}`);
-    }
-
-    const hash = createHash('sha256').update(content, 'utf8').digest('hex');
-    if (hash !== expected[path]) {
-      throw new Error(
-        `${name}: integrity check failed for ${path}. Its source content differs from the original. Copy the original raw text again.`,
-      );
-    }
-    seen.add(path);
-  }
-
-  return entries;
-}
-
-async function main() {
-  if (process.argv.length > 3) {
-    throw new Error('Usage: node restore.mjs [new-output-directory]');
-  }
-
-  // Validate the single part and all paths before writing anything.
-  const files = new Map();
-  for (const [name, expected] of Object.entries(expectedFiles)) {
-    for (const { path, content } of await readPart(name, expected)) {
-      validatePath(path);
-      if (files.has(path)) {
-        throw new Error(`Duplicate path: ${path}`);
+const changes = [
+  {
+    "path": "packages/contracts/src/tabs/tabs.contract.ts",
+    "hunks": [
+      {
+        "before": "  activationMode?: TabsActivationMode;\n  dir?: 'ltr' | 'rtl';\n  keepMounted?: boolean;\n}\n",
+        "after": "  activationMode?: TabsActivationMode;\n  dir?: 'ltr' | 'rtl';\n  keepMounted?: boolean;\n  /** Distribute horizontal tabs equally, wrapping labels before scrolling. */\n  fullWidth?: boolean;\n}\n"
       }
-      files.set(path, content);
-    }
+    ]
+  },
+  {
+    "path": "packages/behaviors/src/tabs/tabs.behavior.ts",
+    "hunks": [
+      {
+        "before": "  orientation: tabDefaults.orientation,\n  activationMode: 'automatic',\n  keepMounted: false,\n} as const satisfies Required<\n  Pick<TabsProps, 'variant' | 'size' | 'orientation' | 'activationMode' | 'keepMounted'>\n>;\nexport function selectedTabValue(items: readonly TabsItem[], value: string | undefined) {\n  return (\n",
+        "after": "  orientation: tabDefaults.orientation,\n  activationMode: 'automatic',\n  keepMounted: false,\n  fullWidth: false,\n} as const satisfies Required<\n  Pick<\n    TabsProps,\n    'variant' | 'size' | 'orientation' | 'activationMode' | 'keepMounted' | 'fullWidth'\n  >\n>;\nexport function selectedTabValue(items: readonly TabsItem[], value: string | undefined) {\n  return (\n"
+      }
+    ]
+  },
+  {
+    "path": "packages/behaviors/src/tabs/tabs.behavior.test.ts",
+    "hunks": [
+      {
+        "before": "import { it, expect } from 'vitest';\nimport { nextTabFocus, selectedTabValue } from './tabs.behavior';\nit('resolves direction-specific focus and skips disabled selection', () => {\n  expect(nextTabFocus(['a', 'b'], 'a', 'ArrowLeft', 'horizontal', true)).toBe('b');\n  expect(nextTabFocus(['a', 'b'], 'b', 'ArrowDown', 'vertical', false)).toBe('a');\n",
+        "after": "import { it, expect } from 'vitest';\nimport { nextTabFocus, selectedTabValue, tabsDefaults } from './tabs.behavior';\nit('preserves the scrolling layout by default', () => {\n  expect(tabsDefaults.fullWidth).toBe(false);\n});\nit('resolves direction-specific focus and skips disabled selection', () => {\n  expect(nextTabFocus(['a', 'b'], 'a', 'ArrowLeft', 'horizontal', true)).toBe('b');\n  expect(nextTabFocus(['a', 'b'], 'b', 'ArrowDown', 'vertical', false)).toBe('a');\n"
+      }
+    ]
+  },
+  {
+    "path": "packages/styles/src/tabs/tabs.styles.ts",
+    "hunks": [
+      {
+        "before": "    padding: Space1,\n    overflowX: 'auto',\n    scrollbarWidth: 'thin',\n  },\n  '&[data-variant=\"underline\"] [role=\"tablist\"]': {\n    borderBlockEnd: `1px solid ${ColorBorderSubtle}`,\n",
+        "after": "    padding: Space1,\n    overflowX: 'auto',\n    scrollbarWidth: 'thin',\n  },\n  '&[data-orientation=\"horizontal\"][data-full-width=\"true\"] [role=\"tablist\"] > [role=\"tab\"]': {\n    flex: '1 1 0%',\n    // Preserve a readable target; the tablist scrolls when the minimum widths no longer fit.\n    minInlineSize: '6rem',\n    whiteSpace: 'normal',\n    textAlign: 'center',\n    '& > [data-tab-label]': {\n      minInlineSize: 0,\n      overflowWrap: 'anywhere',\n    },\n  },\n  '&[data-variant=\"underline\"] [role=\"tablist\"]': {\n    borderBlockEnd: `1px solid ${ColorBorderSubtle}`,\n"
+      }
+    ]
+  },
+  {
+    "path": "packages/components/src/tabs/tabs.tsx",
+    "hunks": [
+      {
+        "before": "  activationMode = tabsDefaults.activationMode,\n  dir,\n  keepMounted = tabsDefaults.keepMounted,\n}: TabsProps) {\n  const id = useId();\n  const [internalValue, setInternalValue] = useState(defaultValue);\n",
+        "after": "  activationMode = tabsDefaults.activationMode,\n  dir,\n  keepMounted = tabsDefaults.keepMounted,\n  fullWidth = tabsDefaults.fullWidth,\n}: TabsProps) {\n  const id = useId();\n  const [internalValue, setInternalValue] = useState(defaultValue);\n"
+      },
+      {
+        "before": "    if (activationMode === 'automatic') select(next);\n  };\n  return (\n    <Root dir={dir} data-orientation={orientation} data-variant={variant}>\n      <div\n        role=\"tablist\"\n        aria-label={label}\n",
+        "after": "    if (activationMode === 'automatic') select(next);\n  };\n  return (\n    <Root\n      dir={dir}\n      data-orientation={orientation}\n      data-variant={variant}\n      data-full-width={fullWidth}\n    >\n      <div\n        role=\"tablist\"\n        aria-label={label}\n"
+      }
+    ]
+  },
+  {
+    "path": "packages/components/src/tab/tab.tsx",
+    "hunks": [
+      {
+        "before": "          {icon}\n        </span>\n      )}\n      <span>{children}</span>\n      {count != null && <Badge tone={selected ? 'primary' : 'neutral'}>{count}</Badge>}\n    </TabRoot>\n  );\n",
+        "after": "          {icon}\n        </span>\n      )}\n      <span data-tab-label>{children}</span>\n      {count != null && <Badge tone={selected ? 'primary' : 'neutral'}>{count}</Badge>}\n    </TabRoot>\n  );\n"
+      }
+    ]
+  },
+  {
+    "path": "legacy/components/src/tabs/tabs.tsx",
+    "hunks": [
+      {
+        "before": "  activationMode = tabsDefaults.activationMode,\n  dir,\n  keepMounted = tabsDefaults.keepMounted,\n}: TabsProps) {\n  const classes = useStyles();\n  const { id, ref } = useClientId('tabs');\n",
+        "after": "  activationMode = tabsDefaults.activationMode,\n  dir,\n  keepMounted = tabsDefaults.keepMounted,\n  fullWidth = tabsDefaults.fullWidth,\n}: TabsProps) {\n  const classes = useStyles();\n  const { id, ref } = useClientId('tabs');\n"
+      },
+      {
+        "before": "      dir={dir}\n      data-orientation={orientation}\n      data-variant={variant}\n    >\n      <div\n        role=\"tablist\"\n",
+        "after": "      dir={dir}\n      data-orientation={orientation}\n      data-variant={variant}\n      data-full-width={fullWidth}\n    >\n      <div\n        role=\"tablist\"\n"
+      }
+    ]
+  },
+  {
+    "path": "legacy/components/src/tab/tab.tsx",
+    "hunks": [
+      {
+        "before": "          {icon}\n        </span>\n      )}\n      <span>{children}</span>\n      {count != null && <Badge tone={selected ? 'primary' : 'neutral'}>{count}</Badge>}\n    </button>\n  );\n",
+        "after": "          {icon}\n        </span>\n      )}\n      <span data-tab-label>{children}</span>\n      {count != null && <Badge tone={selected ? 'primary' : 'neutral'}>{count}</Badge>}\n    </button>\n  );\n"
+      }
+    ]
+  },
+  {
+    "path": "packages/components/src/tabs/tabs.test.tsx",
+    "hunks": [
+      {
+        "before": "  render(<Tabs label=\"Sections\" items={items} dir=\"ltr\" />);\n  const first = screen.getByRole('tab', { name: 'First' });\n  const last = screen.getByRole('tab', { name: 'Last' });\n  first.focus();\n  fireEvent.keyDown(first, { key: 'ArrowRight' });\n  expect(last).toHaveFocus();\n",
+        "after": "  render(<Tabs label=\"Sections\" items={items} dir=\"ltr\" />);\n  const first = screen.getByRole('tab', { name: 'First' });\n  const last = screen.getByRole('tab', { name: 'Last' });\n  expect(screen.getByRole('tablist').parentElement).toHaveAttribute('data-full-width', 'false');\n  first.focus();\n  fireEvent.keyDown(first, { key: 'ArrowRight' });\n  expect(last).toHaveFocus();\n"
+      },
+      {
+        "before": "      label=\"Sections\"\n      items={items}\n      dir=\"rtl\"\n      activationMode=\"manual\"\n      onValueChange={change}\n    />,\n",
+        "after": "      label=\"Sections\"\n      items={items}\n      dir=\"rtl\"\n      fullWidth\n      activationMode=\"manual\"\n      onValueChange={change}\n    />,\n"
+      },
+      {
+        "before": "  fireEvent.keyDown(first, { key: 'ArrowLeft' });\n  expect(last).toHaveFocus();\n  expect(first).toHaveAttribute('aria-selected', 'true');\n  expect(change).not.toHaveBeenCalled();\n  fireEvent.click(last);\n  expect(change).toHaveBeenCalledWith('last');\n",
+        "after": "  fireEvent.keyDown(first, { key: 'ArrowLeft' });\n  expect(last).toHaveFocus();\n  expect(first).toHaveAttribute('aria-selected', 'true');\n  expect(screen.getByRole('tablist').parentElement).toHaveAttribute('data-full-width', 'true');\n  expect(change).not.toHaveBeenCalled();\n  fireEvent.click(last);\n  expect(change).toHaveBeenCalledWith('last');\n"
+      }
+    ]
+  },
+  {
+    "path": "legacy/components/src/tabs/tabs.test.tsx",
+    "hunks": [
+      {
+        "before": "it('renders a selected tab and excludes inactive content on the server', () => {\n  const markup = renderToString(<Tabs label=\"Sections\" items={items} dir=\"rtl\" />);\n  expect(markup).toContain('role=\"tablist\"');\n  expect(markup).toContain('aria-label=\"Sections\"');\n  expect(markup).toContain('dir=\"rtl\"');\n  expect(markup.match(/aria-selected=\"true\"/g)).toHaveLength(1);\n",
+        "after": "it('renders a selected tab and excludes inactive content on the server', () => {\n  const markup = renderToString(<Tabs label=\"Sections\" items={items} dir=\"rtl\" />);\n  expect(markup).toContain('role=\"tablist\"');\n  expect(markup).toContain('data-full-width=\"false\"');\n  expect(markup).toContain('aria-label=\"Sections\"');\n  expect(markup).toContain('dir=\"rtl\"');\n  expect(markup.match(/aria-selected=\"true\"/g)).toHaveLength(1);\n"
+      },
+      {
+        "before": "  expect(markup).toContain('First panel');\n  expect(markup).toContain('Last panel');\n});\n",
+        "after": "  expect(markup).toContain('First panel');\n  expect(markup).toContain('Last panel');\n});\n\nit('opts into full width without changing selection or panel semantics', () => {\n  const markup = renderToString(<Tabs label=\"Sections\" items={items} fullWidth />);\n  expect(markup).toContain('data-full-width=\"true\"');\n  expect(markup.match(/aria-selected=\"true\"/g)).toHaveLength(1);\n  expect(markup).toContain('First panel');\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "apps/storybook/src/tabs/tabs.stories.tsx",
+    "hunks": [
+      {
+        "before": "import { Tabs, type TabsProps } from '@menora-ui/components';\nimport { expect, userEvent, within } from 'storybook/test';\nimport preview from '../../.storybook/preview';\n\nconst meta = preview.meta({\n  title: 'Molecules/Tabs',\n",
+        "after": "import { Tabs, type TabsProps } from '@menora-ui/components';\nimport { expect, userEvent, within } from 'storybook/test';\nimport preview from '../../.storybook/preview';\nimport { defaultSummary } from '../story-control';\n\nconst meta = preview.meta({\n  title: 'Molecules/Tabs',\n"
+      },
+      {
+        "before": "    size: 'medium',\n    orientation: 'horizontal',\n    activationMode: 'automatic',\n  },\n  argTypes: {\n    label: { control: 'text' },\n",
+        "after": "    size: 'medium',\n    orientation: 'horizontal',\n    activationMode: 'automatic',\n    fullWidth: false,\n  },\n  argTypes: {\n    label: { control: 'text' },\n"
+      },
+      {
+        "before": "    orientation: { control: 'inline-radio', options: ['horizontal', 'vertical'] },\n    activationMode: { control: 'inline-radio', options: ['automatic', 'manual'] },\n    keepMounted: { control: 'boolean' },\n    items: { control: false },\n    value: { control: false },\n  },\n",
+        "after": "    orientation: { control: 'inline-radio', options: ['horizontal', 'vertical'] },\n    activationMode: { control: 'inline-radio', options: ['automatic', 'manual'] },\n    keepMounted: { control: 'boolean' },\n    fullWidth: {\n      control: 'boolean',\n      description: 'Equal-width horizontal tabs with wrapping labels and scroll fallback.',\n      table: defaultSummary(false),\n    },\n    items: { control: false },\n    value: { control: false },\n  },\n"
+      },
+      {
+        "before": "    await expect(tab).toHaveFocus();\n  },\n});\n",
+        "after": "    await expect(tab).toHaveFocus();\n  },\n});\n\nconst longLabelItems = [\n  { value: 'one', label: 'Overview', content: 'Overview content' },\n  { value: 'two', label: 'Detailed contribution history', content: 'Contribution history' },\n  { value: 'three', label: 'Documents and certificates', content: 'Documents' },\n  { value: 'four', label: 'Payments', content: 'Payment history' },\n];\n\nexport const FullWidthInteraction = meta.story({\n  name: 'Full width and overflow fallback',\n  tags: ['dev', '!autodocs'],\n  render: () => (\n    <>\n      <div style={{ inlineSize: '480px', maxInlineSize: '100%' }}>\n        <Tabs label=\"Full width sections\" items={longLabelItems} fullWidth />\n      </div>\n      <div style={{ inlineSize: '240px', maxInlineSize: '100%' }}>\n        <Tabs label=\"Narrow sections\" items={longLabelItems} fullWidth />\n      </div>\n    </>\n  ),\n  play: async ({ canvasElement }) => {\n    const canvas = within(canvasElement);\n    const wide = canvas.getByRole('tablist', { name: 'Full width sections' });\n    const narrow = canvas.getByRole('tablist', { name: 'Narrow sections' });\n    const tabs = within(wide).getAllByRole('tab');\n    const first = within(wide).getByRole('tab', { name: 'Overview' });\n    const second = within(wide).getByRole('tab', { name: 'Detailed contribution history' });\n    await expect(wide.scrollWidth).toBeLessThanOrEqual(wide.clientWidth + 1);\n    await expect(narrow.scrollWidth).toBeGreaterThan(narrow.clientWidth);\n    for (const tab of tabs) {\n      await expect(\n        Math.abs(tab.getBoundingClientRect().width - first.getBoundingClientRect().width),\n      ).toBeLessThan(1);\n      await expect(tab.getBoundingClientRect().height).toBe(first.getBoundingClientRect().height);\n    }\n    const label = within(second).getByText('Detailed contribution history');\n    await expect(label.getBoundingClientRect().height).toBeGreaterThan(\n      parseFloat(getComputedStyle(label).lineHeight),\n    );\n    first.focus();\n    await userEvent.keyboard(\n      getComputedStyle(first).direction === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}',\n    );\n    await expect(second).toHaveFocus();\n    await expect(second).toHaveAttribute('aria-selected', 'true');\n  },\n});\n"
+      }
+    ]
+  },
+  {
+    "path": "apps/storybook/src/tabs/tabs-docs.tsx",
+    "hunks": [
+      {
+        "before": "          </Example>\n        </div>\n      </DocsSection>\n      <DocsSection title=\"Usage\">\n        <p>\n          Provide accessible tablist label, unique values and each tab panel. Use manual activation\n          for expensive or delayed content. KeepMounted preserves panel state.\n        </p>\n      </DocsSection>\n      <DocsSection title=\"API\">{api}</DocsSection>\n",
+        "after": "          </Example>\n        </div>\n      </DocsSection>\n      <DocsSection title=\"Full width\">\n        <Example label=\"Equal-width tabs with wrapping labels\">\n          <div style={{ maxInlineSize: '480px' }}>\n            <Tabs\n              label=\"Account sections\"\n              fullWidth\n              items={[\n                { value: 'one', label: 'Overview', content: 'Overview content' },\n                {\n                  value: 'two',\n                  label: 'Detailed contribution history',\n                  content: 'Contribution history',\n                },\n                { value: 'three', label: 'Documents and certificates', content: 'Documents' },\n                { value: 'four', label: 'Payments', content: 'Payment history' },\n              ]}\n            />\n          </div>\n        </Example>\n      </DocsSection>\n      <DocsSection title=\"Usage\">\n        <p>\n          Provide accessible tablist label, unique values and each tab panel. Use manual activation\n          for expensive or delayed content. KeepMounted preserves panel state. Use fullWidth for\n          equally sized horizontal tabs with wrapping labels; the tablist scrolls if its minimum\n          widths cannot fit. Vertical tabs are unchanged.\n        </p>\n      </DocsSection>\n      <DocsSection title=\"API\">{api}</DocsSection>\n"
+      }
+    ]
+  },
+  {
+    "path": "apps/compat-mui5/check-ssr.mjs",
+    "hunks": [
+      {
+        "before": "          }),\n          createElement(Tabs, {\n            label: 'Account sections',\n            items: [{ value: 'summary', label: 'Summary', content: 'Overview content' }],\n          }),\n        ),\n",
+        "after": "          }),\n          createElement(Tabs, {\n            label: 'Account sections',\n            fullWidth: true,\n            items: [{ value: 'summary', label: 'Summary', content: 'Overview content' }],\n          }),\n        ),\n"
+      },
+      {
+        "before": "    assert.ok(compositionHtml.includes('Search policies'));\n    assert.match(compositionHtml, /type=\"radio\"/);\n    assert.match(compositionHtml, /role=\"tablist\"/);\n    assert.match(compositionHtml, /role=\"tabpanel\"/);\n    assert.ok(compositionHtml.includes('Overview content'));\n    assert.match(compositionHtml, /aria-controls=\"coverage-panel\"/);\n",
+        "after": "    assert.ok(compositionHtml.includes('Search policies'));\n    assert.match(compositionHtml, /type=\"radio\"/);\n    assert.match(compositionHtml, /role=\"tablist\"/);\n    assert.match(compositionHtml, /data-full-width=\"true\"/);\n    assert.match(compositionHtml, /min-inline-size:\\s*6rem/);\n    assert.match(compositionHtml, /role=\"tabpanel\"/);\n    assert.ok(compositionHtml.includes('Overview content'));\n    assert.match(compositionHtml, /aria-controls=\"coverage-panel\"/);\n"
+      }
+    ]
+  },
+  {
+    "path": "scripts/check-legacy-runtime.mjs",
+    "hunks": [
+      {
+        "before": "        h(\n          'div',\n          null,\n          h(Tabs, { items, label: 'Sections' }),\n          h(Card, { title: 'Policy', description: 'Details' }),\n          h(Divider),\n          h(Divider, { orientation: 'vertical', decorative: true }),\n",
+        "after": "        h(\n          'div',\n          null,\n          h(Tabs, { items, label: 'Sections', fullWidth: true }),\n          h(Card, { title: 'Policy', description: 'Details' }),\n          h(Divider),\n          h(Divider, { orientation: 'vertical', decorative: true }),\n"
+      },
+      {
+        "before": "    );\n    assert.ok(markup.includes(`dir=\"${direction}\"`));\n    assert.ok(markup.includes('role=\"tablist\"'));\n    assert.ok(markup.includes('Policy'));\n    assert.match(markup, /<hr\\b[^>]*aria-orientation=\"horizontal\"/);\n    assert.match(markup, /<hr\\b[^>]*aria-orientation=\"vertical\"[^>]*aria-hidden=\"true\"/);\n",
+        "after": "    );\n    assert.ok(markup.includes(`dir=\"${direction}\"`));\n    assert.ok(markup.includes('role=\"tablist\"'));\n    assert.match(markup, /data-full-width=\"true\"/);\n    assert.ok(markup.includes('Policy'));\n    assert.match(markup, /<hr\\b[^>]*aria-orientation=\"horizontal\"/);\n    assert.match(markup, /<hr\\b[^>]*aria-orientation=\"vertical\"[^>]*aria-hidden=\"true\"/);\n"
+      },
+      {
+        "before": "            h(Sidebar, { sections: [{ label: 'Account', items: navigationItems }] }),\n            h(DataTable, tableProps),\n            h(Accordion, { items: expansionItems, variant: 'plain' }),\n          ),\n          direction,\n        ),\n",
+        "after": "            h(Sidebar, { sections: [{ label: 'Account', items: navigationItems }] }),\n            h(DataTable, tableProps),\n            h(Accordion, { items: expansionItems, variant: 'plain' }),\n            h(Tabs, { items, label: 'Sections', fullWidth: true }),\n          ),\n          direction,\n        ),\n"
+      },
+      {
+        "before": "    assert.match(css, /inline-size:\\s*248px/);\n    assert.match(css, /inline-size:\\s*64px/);\n    assert.match(css, /data-table-frame/);\n    assert.match(css, /grid-template-rows:\\s*0fr/);\n    assert.match(css, /grid-template-rows:\\s*1fr/);\n    assert.match(css, /rotate3d\\(0,\\s*0,\\s*1,\\s*90deg\\)/);\n",
+        "after": "    assert.match(css, /inline-size:\\s*248px/);\n    assert.match(css, /inline-size:\\s*64px/);\n    assert.match(css, /data-table-frame/);\n    assert.match(css, /data-full-width=\"true\"/);\n    assert.match(css, /min-inline-size:\\s*6rem/);\n    assert.match(css, /grid-template-rows:\\s*0fr/);\n    assert.match(css, /grid-template-rows:\\s*1fr/);\n    assert.match(css, /rotate3d\\(0,\\s*0,\\s*1,\\s*90deg\\)/);\n"
+      },
+      {
+        "before": "        items,\n        label: 'Sections',\n        dir: 'rtl',\n        onValueChange: (value) => {\n          selected = value;\n        },\n      }),\n    );\n    const first = find('button[role=\"tab\"]');\n    act(() => {\n      first.focus();\n",
+        "after": "        items,\n        label: 'Sections',\n        dir: 'rtl',\n        fullWidth: true,\n        onValueChange: (value) => {\n          selected = value;\n        },\n      }),\n    );\n    assert.equal(find('[role=\"tablist\"]').parentElement.getAttribute('data-full-width'), 'true');\n    const first = find('button[role=\"tab\"]');\n    act(() => {\n      first.focus();\n"
+      }
+    ]
+  },
+  {
+    "path": ".changeset/tabs-full-width.md",
+    "create": "---\n'@menora-ui/components': minor\n'@menora-ui/components-legacy': minor\n---\n\nAdd an opt-in fullWidth layout for horizontal Tabs that distributes available space evenly, wraps labels, and preserves scrolling when minimum widths cannot fit. Existing and vertical layouts remain unchanged.\n"
   }
-  if (files.size !== 57) {
-    throw new Error(`Expected 57 distinct files, found ${files.size}.`);
+];
+
+const root = realpathSync(process.cwd());
+const args = process.argv.slice(2);
+const dryRun = args.length === 1 && args[0] === '--check';
+const normalize = (value) => value.replace(/\r\n/g, '\n');
+
+function occurrences(source, block) {
+  const found = [];
+  let offset = 0;
+  while (offset <= source.length) {
+    const index = source.indexOf(block, offset);
+    if (index === -1) break;
+    if (index === 0 || source[index - 1] === '\n') found.push(index);
+    offset = index + Math.max(1, block.length);
   }
-
-  // Never write into an existing directory or delete project files.
-  await mkdir(outputDir);
-  const changesDir = join(outputDir, 'changed-files');
-  for (const [path, content] of files) {
-    const destination = join(changesDir, ...path.split('/'));
-    await mkdir(dirname(destination), { recursive: true });
-    await writeFile(destination, content, { encoding: 'utf8', flag: 'wx' });
-  }
-
-  await writeFile(join(outputDir, 'DELETE.txt'), `${filesToDelete.join('\n')}\n`, {
-    encoding: 'utf8',
-    flag: 'wx',
-  });
-
-  console.log(`Restored ${files.size} verified files to:\n${changesDir}`);
-  console.log(`Deletion list: ${join(outputDir, 'DELETE.txt')}`);
-  console.log('No existing project files were modified or deleted.');
+  return found;
 }
 
-main().catch((error) => {
-  console.error(
-    error.code === 'EEXIST'
-      ? `Output directory already exists: ${outputDir}. Choose a new output directory.`
-      : error.message,
-  );
+function safeTarget(path) {
+  const target = resolve(root, path);
+  const parent = realpathSync(dirname(target));
+  const rel = relative(root, parent);
+  if (rel === '..' || rel.startsWith('..' + (process.platform === 'win32' ? '\\' : '/'))) {
+    throw new Error('Target is outside the workspace: ' + path);
+  }
+  if (existsSync(target) && !lstatSync(target).isFile()) {
+    throw new Error('Target must be a regular file: ' + path);
+  }
+  return target;
+}
+
+try {
+  if (args.length && !dryRun) throw new Error('Usage: node restore.mjs [--check]');
+  const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  if (manifest.name !== '@menora-ui/workspace') {
+    throw new Error('Run this script from the Menora UI workspace root.');
+  }
+  const plan = [];
+  // Preflight every edit before writing any file. Preserve unrelated changes and line endings.
+  for (const change of changes) {
+    const target = safeTarget(change.path);
+    const exists = existsSync(target);
+    const original = exists ? readFileSync(target, 'utf8') : null;
+    if ('create' in change) {
+      if (original !== null && normalize(original) !== change.create) {
+        throw new Error('New file already exists with different contents: ' + change.path);
+      }
+      plan.push({ target, path: change.path, original, output: original ?? change.create });
+      continue;
+    }
+    if (original === null) throw new Error('Missing file: ' + change.path);
+    const eol = original.includes('\r\n') ? '\r\n' : '\n';
+    let output = normalize(original);
+    for (const [index, hunk] of change.hunks.entries()) {
+      const applied = occurrences(output, hunk.after);
+      const pending = occurrences(output, hunk.before);
+      if (applied.length === 1 && (pending.length === 0 || (pending.length === 1 && pending[0] >= applied[0] && pending[0] + hunk.before.length <= applied[0] + hunk.after.length))) continue;
+      if (applied.length !== 0 || pending.length !== 1) {
+        throw new Error('Conflicting or unexpected source at ' + change.path + ' (hunk ' + (index + 1) + '). No changes applied.');
+      }
+      const start = pending[0];
+      output = output.slice(0, start) + hunk.after + output.slice(start + hunk.before.length);
+    }
+    plan.push({ target, path: change.path, original, output: eol === '\n' ? output : output.replace(/\n/g, eol) });
+  }
+  const pending = plan.filter((entry) => entry.original !== entry.output);
+  for (const entry of plan) console.log((entry.original === entry.output ? 'ALREADY  ' : dryRun ? 'READY    ' : 'APPLY    ') + entry.path);
+  if (!dryRun) {
+    for (const entry of pending) {
+      // Recheck before writing to avoid clobbering a file modified during preflight.
+      if ((existsSync(entry.target) ? readFileSync(entry.target, 'utf8') : null) !== entry.original) {
+        throw new Error('Source changed during preflight: ' + entry.path);
+      }
+    }
+    for (const entry of pending) writeFileSync(entry.target, entry.output, { encoding: 'utf8', flag: entry.original === null ? 'wx' : 'w' });
+  }
+  console.log(dryRun ? 'Preflight passed: ' + pending.length + ' file(s) ready.' : 'Done: ' + pending.length + ' file(s) updated. Review git diff and run pnpm verify.');
+} catch (error) {
+  console.error('Restore stopped: ' + error.message);
   process.exitCode = 1;
-});
+}
