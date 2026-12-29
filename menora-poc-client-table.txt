@@ -1,0 +1,1270 @@
+// Menora UI — consumer POC migration.
+// Save as menora-poc.mjs in the consumer repository root. Run: node menora-poc.mjs
+// Does not install dependencies, edit originals, execute application source or call networks.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const targets = [
+  ['fe/components/modal/MultipleEmployeeCompensationEditModal.js', transformModal],
+  ['fe/components/reportsAndApprovals/ReportsAndApprovalsListItem.js', extractRow],
+  ['fe/components/pager/MultipleEmployeeCompensationEditModalPager.js', null]
+];
+
+function locateRoot(start) {
+  let dir = start;
+  while (true) {
+    if (targets.every(([relative]) => fs.existsSync(path.join(dir, relative)))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error('Place this script in the employers-reports-and-approvals repository root (the folder containing fe) and run it again. No files were changed.');
+}
+
+function loadParser(root) {
+  // Use the consumer's existing installed Babel parser. Also try an existing
+  // sibling Menora UI checkout, if present, without installing anything.
+  const bases = [root, path.join(root, 'fe'), path.join(path.dirname(root), 'menora-ui')];
+  const tried = new Set();
+  function tryFrom(base) {
+    if (tried.has(base)) return null;
+    tried.add(base);
+    const req = createRequire(path.join(base, 'package.json'));
+    try {
+      const parser = req('@babel/parser');
+      if (typeof parser.parse === 'function') return parser;
+    } catch {}
+    // npm/pnpm can place Babel behind Next or Babel Core.
+    for (const dependency of ['@babel/core', 'next']) {
+      try {
+        const resolved = req.resolve(dependency + '/package.json');
+        const parser = tryFrom(path.dirname(resolved));
+        if (parser) return parser;
+      } catch {}
+    }
+    const pnpmStore = path.join(base, 'node_modules', '.pnpm');
+    try {
+      for (const entry of fs.readdirSync(pnpmStore).filter(name => name.startsWith('@babel+parser@')).sort().reverse()) {
+        try {
+          const parser = req(path.join(pnpmStore, entry, 'node_modules', '@babel', 'parser'));
+          if (typeof parser.parse === 'function') return parser;
+        } catch {}
+      }
+    } catch {}
+    return null;
+  }
+  for (const base of bases) {
+    const parser = tryFrom(base);
+    if (parser) return parser;
+  }
+  throw new Error('No existing @babel/parser installation was found in this application or in the sibling menora-ui repository. No dependency was installed and no file was changed. Share this error so we can choose another local approach.');
+}
+
+function parseCode(parser, source) {
+  return parser.parse(source, { sourceType: 'module', plugins: ['jsx'] });
+}
+
+function visitAst(value, fn) {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    value.forEach(item => visitAst(item, fn));
+    return;
+  }
+  if (typeof value.type === 'string') fn(value);
+  for (const [key, child] of Object.entries(value)) {
+    if (!['loc', 'start', 'end', 'extra', 'leadingComments', 'trailingComments', 'innerComments', 'comments', 'tokens'].includes(key)) visitAst(child, fn);
+  }
+}
+
+function newOutputDir() {
+  for (let i = 1; i <= 999; i++) {
+    const dir = path.join(here, i === 1 ? 'menora-poc' : 'menora-poc-' + i);
+    try {
+      fs.mkdirSync(dir);
+      return dir;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
+  throw new Error('Could not allocate a new output folder.');
+}
+
+function astHelpers(source, parser) {
+  const parse = s => parser.parse(s,{sourceType:'module', plugins:['jsx']});
+  const ast = parse(source);
+  const raw = n => source.slice(n.start,n.end);
+  const visit = (root,predicate) => {
+    const out=[];
+    const walk = (n,parents=[]) => {
+      if (!n || typeof n!=='object') return;
+      if (Array.isArray(n)) { n.forEach(x=>walk(x,parents));return; }
+      if (typeof n.type!=='string') return;
+      if (predicate(n,parents)) out.push(n);
+      for(const [k,v] of Object.entries(n)) if(!['loc','extra','comments','leadingComments','trailingComments','innerComments','tokens'].includes(k)) walk(v,[...parents,n]);
+    };
+    walk(root); return out;
+  };
+  const one = (items,what) => {if(items.length!==1)throw Error('Expected one '+what+', got '+items.length);return items[0];};
+  const jsx = n => n?.type==='JSXElement' && n.openingElement.name.type==='JSXIdentifier' ? n.openingElement.name.name : '';
+  const attr = (n,k) => n.openingElement.attributes.find(a=>a.type==='JSXAttribute'&&a.name.name===k);
+  const expr = (n,k) => attr(n,k)?.value?.expression;
+  const prop = (n,k) => attr(n,k)?.value?.value ?? attr(n,k)?.value?.expression?.value;
+  const children = n => n.children.filter(x=>x.type!=='JSXText'||x.value.trim()).filter(x=>x.type!=='JSXExpressionContainer'||x.expression.type!=='JSXEmptyExpression');
+  const edit = edits => {
+    let out=source,last=source.length;
+    for(const {start,end,text} of [...edits].sort((a,b)=>b.start-a.start||b.end-a.end)) {
+      if(start<0||end>last||end<start)throw Error('Overlapping source edits');
+      out=out.slice(0,start)+text+out.slice(end);last=start;
+    }
+    return out;
+  };
+  const replace=(n,text)=>({start:n.start,end:n.end,text});
+  const component=name=>one(visit(ast.program.body,n=>n.type==='VariableDeclarator'&&n.id.name===name),name);
+  return {parse,ast,raw,visit,one,jsx,attr,expr,prop,children,edit,replace,component};
+}
+function cleanVisualBindings(source,parser,names,modules) {
+  // Remove complete, unused visual-only declarations, preserving other source ranges.
+  while(true) {
+    const h=astHelpers(source,parser), {ast,visit,edit,replace}=h;
+    const dead=visit(ast,n=>n.type==='VariableDeclaration'&&n.declarations.length===1&&names.includes(n.declarations[0].id.name)).filter(n=>{
+      const id=n.declarations[0].id.name;
+      return !visit(ast,(x,p)=>['Identifier','JSXIdentifier'].includes(x.type)&&x.name===id&&!p.includes(n)).length;
+    });
+    if(!dead.length)break;
+    source=edit(dead.map(n=>replace(n,'')));
+  }
+  const h=astHelpers(source,parser),{ast,visit,edit,replace,raw}=h;
+  const changes=[];
+  for(const imp of ast.program.body.filter(n=>n.type==='ImportDeclaration'&&modules.includes(n.source.value)&&n.specifiers.length)) {
+    const keep=imp.specifiers.filter(s=>visit(ast,(n,p)=>['Identifier','JSXIdentifier'].includes(n.type)&&n.name===s.local.name&&!p.some(x=>x.type==='ImportDeclaration')).length);
+    if(keep.length===imp.specifiers.length)continue;
+    if(!keep.length){changes.push(replace(imp,''));continue;}
+    // Only alter import statements that lost a definitely unused UI import.
+    const defaults=keep.filter(s=>s.type==='ImportDefaultSpecifier').map(raw);
+    const named=keep.filter(s=>s.type==='ImportSpecifier').map(raw);
+    const ns=keep.filter(s=>s.type==='ImportNamespaceSpecifier').map(raw);
+    changes.push(replace(imp,'import '+[...defaults,...ns,...(named.length?['{ '+named.join(', ')+' }']:[])].join(', ')+' from '+raw(imp.source)+(raw(imp).endsWith(';')?';':'')));
+  }
+  return edit(changes);
+}
+// Format only newly assembled JSX/expressions, not the consumer's original statements.
+function formatUi(code, parser, indent=0) {
+  const ast=parser.parseExpression(code,{plugins:['jsx']});
+  const pad=n=>' '.repeat(n);
+  const raw=n=>code.slice(n.start,n.end);
+  // Keep React's original JSX whitespace semantics, even when moving inline
+  // text to its own line. JSXText.value already contains decoded entities.
+  function textValue(value){
+    const lines=value.split(/\r\n|\n|\r/);
+    let last=0;
+    for(let i=0;i<lines.length;i++)if(/[^ \t]/.test(lines[i]))last=i;
+    let result='';
+    for(let i=0;i<lines.length;i++){
+      let line=lines[i].replace(/\t/g,' ');
+      if(i!==0)line=line.replace(/^ +/,'');
+      if(i!==lines.length-1)line=line.replace(/ +$/,'');
+      if(line)result+=line+(i!==last?' ':'');
+    }
+    return result;
+  }
+  const meaningful=n=>n.type!=='JSXText'||textValue(n.value)!=='';
+  const hasJSX=n=>{
+    if(!n||typeof n!=='object')return false;
+    if(Array.isArray(n))return n.some(hasJSX);
+    if(n.type==='JSXElement'||n.type==='JSXFragment')return true;
+    return Object.entries(n).some(([k,v])=>!['loc','extra','leadingComments','trailingComments','innerComments'].includes(k)&&hasJSX(v));
+  };
+  const reindent=(text,n)=>{
+    const lines=text.replace(/\r\n/g,'\n').split('\n');
+    if(lines.length===1)return lines[0];
+    const levels=lines.slice(1).filter(x=>x.trim()).map(x=>x.match(/^\s*/)[0].length);
+    const min=levels.length?Math.min(...levels):0;
+    return lines[0]+'\n'+lines.slice(1).map(x=>x.trim()?pad(n)+x.slice(min):'').join('\n');
+  };
+  function expr(n,level){
+    if(n.type==='JSXElement'||n.type==='JSXFragment')return jsx(n,level);
+    if(n.type==='ConditionalExpression'&&hasJSX(n))return raw(n.test)+' ? (\n'+pad(level+4)+expr(n.consequent,level+4)+'\n'+pad(level)+') : (\n'+pad(level+4)+expr(n.alternate,level+4)+'\n'+pad(level)+')';
+    if(n.type==='LogicalExpression'&&hasJSX(n))return '('+expr(n.left,level)+') '+n.operator+' (\n'+pad(level+4)+expr(n.right,level+4)+'\n'+pad(level)+')';
+    return reindent(raw(n),level);
+  }
+  function jsx(n,level){
+    if(n.type==='JSXFragment'){
+      const children=n.children.filter(meaningful);
+      if(!children.length)return '<></>';
+      if(children.length===1&&['JSXElement','JSXFragment'].includes(children[0].type))return jsx(children[0],level);
+      return '<>\n'+children.map(c=>pad(level+4)+child(c,level+4)).join('\n')+'\n'+pad(level)+'</>';
+    }
+    const tag=raw(n.openingElement.name);
+    const attrs=n.openingElement.attributes;
+    function property(a,l){
+      if(a.type==='JSXSpreadAttribute')return reindent(raw(a),l);
+      if(a.value?.type==='JSXExpressionContainer'&&hasJSX(a.value.expression)){
+        return raw(a.name)+'={\n'+pad(l+4)+expr(a.value.expression,l+4)+'\n'+pad(l)+'}';
+      }
+      // Original expressions (including analytics and callbacks) are preserved verbatim.
+      return raw(a);
+    }
+    const multiline=attrs.length>3||attrs.some(a=>raw(a).includes('\n')||raw(a).length>70||a.value?.type==='JSXExpressionContainer'&&hasJSX(a.value.expression))||attrs.map(raw).join(' ').length+tag.length>75;
+    const open='<'+tag+(multiline?'\n'+attrs.map(a=>pad(level+4)+property(a,level+4)).join('\n')+'\n'+pad(level):attrs.length?' '+attrs.map(a=>property(a,level)).join(' '):'')+(n.openingElement.selfClosing?(multiline?'/>':' />'):'>');
+    if(n.openingElement.selfClosing)return open;
+    const children=n.children.filter(meaningful);
+    const close='</'+tag+'>';
+    // Compact a single passive text/expression, never adjacent closing tags.
+    if(children.length===1&&(children[0].type==='JSXText'||children[0].type==='JSXExpressionContainer'&&!hasJSX(children[0].expression)&&!raw(children[0]).includes('\n')))return open+child(children[0],level)+close;
+    return open+(children.length?'\n'+children.map(c=>pad(level+4)+child(c,level+4)).join('\n')+'\n'+pad(level):'')+close;
+  }
+  function child(n,l){
+    if(n.type==='JSXText'){
+      const value=textValue(n.value);
+      // A literal expression preserves boundary spaces and escaped characters
+      // that would change if the text were re-emitted as indented JSX.
+      return value===value.trim()&&!/[<>{}&\r\n]/.test(value)?value:'{'+JSON.stringify(value)+'}';
+    }
+    if(n.type==='JSXExpressionContainer'){
+      if(n.expression.type==='JSXEmptyExpression')return raw(n);
+      if(['JSXElement','JSXFragment'].includes(n.expression.type))return jsx(n.expression,l);
+      if(hasJSX(n.expression))return '{\n'+pad(l+4)+expr(n.expression,l+4)+'\n'+pad(l)+'}';
+      return raw(n);
+    }
+    return jsx(n,l);
+  }
+  return expr(ast,indent);
+}
+function replaceRowControls(source, parser) {
+  const fail = m => { throw Error('ReportsAndApprovalsListItem.js: ' + m); };
+  const parse = s => parser.parse(s, { sourceType: 'module', plugins: ['jsx'] });
+  const cut = (s, n) => s.slice(n.start,n.end);
+  const visit = (root, pred) => {
+    const found = [];
+    const walk = n => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (pred(n)) found.push(n);
+      for (const [k,val] of Object.entries(n)) if (!['loc','extra','comments','leadingComments','trailingComments','innerComments','tokens'].includes(k)) walk(val);
+    };
+    walk(root); return found;
+  };
+  const one = (items, what) => { if (items.length !== 1) fail('Expected one ' + what + ', got ' + items.length); return items[0]; };
+  const jsx = n => n && n.type === 'JSXElement' && n.openingElement.name.type === 'JSXIdentifier' ? n.openingElement.name.name : null;
+  const name = a => a.type === 'JSXAttribute' && a.name.type === 'JSXIdentifier' ? a.name.name : null;
+  const att = (n, k) => n.openingElement.attributes.find(a => name(a) === k);
+  const getComponent = ast => {
+    const d = one(visit(ast.program.body,n => n.type === 'VariableDeclarator' && n.id.name === 'ReportsAndApprovalsListItem'),'component');
+    if (d.init.body.type !== 'BlockStatement') fail('Unexpected component body');
+    const ret = one(d.init.body.body.filter(n=>n.type==='ReturnStatement'),'component return');
+    return {d,ret};
+  };
+  let edits = [];
+  let desktopSave = null;
+  const change = (n,value) => edits.push({start:n.start,end:n.end,value});
+  const tags = (n,l,r) => {change(n.openingElement,l); if(n.closingElement) change(n.closingElement,r);};
+  const insert = (pos,value) => edits.push({start:pos,end:pos,value});
+  const apply = s => {
+    let last=s.length;
+    for(const e of edits.sort((a,b)=>b.start-a.start || b.end-a.end)) {
+      if (e.end>last) fail('Overlapping edits');
+      s=s.slice(0,e.start)+e.value+s.slice(e.end);last=e.start;
+    }
+    edits=[];return s;
+  };
+  const ast=parse(source), {d,ret}=getComponent(ast);
+  const desktop=one(visit(ret.argument,n=>jsx(n)==='ReportsAndApprovalsListItemStyle'),'desktop row');
+  const mobile=one(visit(ret.argument,n=>jsx(n)==='MobileStyle'),'mobile record');
+  for(const [root, mode] of [[desktop,'desktop'],[mobile,'mobile']]) {
+    const elems=visit(root,n=>n.type==='JSXElement');
+    for(const [prefix,tone,fallback] of [['confirm-delete-record-','danger','אישור מחיקת הרשומה'],['cancel-delete-record-','neutral','ביטול מחיקת הרשומה'],['delete-record-','danger','מחיקת הרשומה'],['update-record-','primary',null]]) {
+      const action=one(elems.filter(n=>{
+        const a=att(n,'data-mnr-bo');
+        if(!a)return false;const v=cut(source,a);
+        return v.includes(prefix)&&(prefix!=='delete-record-'||(!v.includes('confirm-delete-record-')&&!v.includes('cancel-delete-record-')));
+      }),mode+' '+prefix);
+      if(!att(action,'onClick') || !/Button$/.test(jsx(action)||'') || !action.closingElement) fail('Unexpected action control '+prefix);
+      let props=[],label=null;
+      for(const a of action.openingElement.attributes) {
+        const k=name(a);
+        if(k==='aria-label'||k==='label')label=cut(source,a.value);
+        else if(['size','variant','color','tone','style'].includes(k))continue;
+        else if(k&&(['onClick','className','id','disabled','type'].includes(k)||k.startsWith('aria-')||k.startsWith('data-')))props.push(cut(source,a));
+        else fail('Unknown action attr '+k+' for '+prefix);
+      }
+      if(!fallback) {
+        if(mode==='desktop')desktopSave=action;
+        if(label)props.push('aria-label='+label);
+        tags(action,'<PocRowButton size="small" variant="primary" '+props.join(' ')+'>','</PocRowButton>');
+      } else {
+        props.push('label='+(label||JSON.stringify(fallback)));
+        tags(action,'<PocRowIconButton size="small" variant="ghost" '+props.join(' ')+'>','</PocRowIconButton>');
+        // Keep the original consumer-provided delete/confirm/cancel artwork rather than assume
+        // an exported design system delete icon (there is none).
+      }
+    }
+    const input=one(elems.filter(n=>jsx(n)==='TextField'),mode+' ID text field');
+    const native=att(input,'inputProps');
+    if(!input.openingElement.selfClosing||!native||!native.value||native.value.type!=='JSXExpressionContainer'||native.value.expression.type!=='ObjectExpression')fail('Unexpected ID inputProps');
+    let props=[],hook=null,title=null,nativeLabel=null,classes=null,className=null;
+    const seen=new Set();
+    const add=(k,s)=>{if(seen.has(k))fail('Duplicate input prop '+k);seen.add(k);props.push(s);};
+    for(const p of native.value.expression.properties) {
+      if(p.type!=='ObjectProperty'||p.computed)fail('Unsupported ID native property');
+      const k=p.key.type==='StringLiteral'?p.key.value:p.key.name, v=cut(source,p.value);
+      if(k==='data-mnr-bo'){if(!v.includes('input-insured-id-'))fail('Unexpected ID data hook');hook=v;}
+      else if(k==='aria-label')nativeLabel=v;
+      else if(k==='dir')add('inputDir','inputDir={'+v+'}');
+      else if(['maxLength','aria-describedby','aria-labelledby','inputMode','autoComplete'].includes(k))add(k,k+'={'+v+'}');
+      else if(k==='style'){
+        if(p.value.type==='ObjectExpression') {
+          const dir=p.value.properties.find(x=>x.type==='ObjectProperty'&&!x.computed&&['direction'].includes(x.key.name||x.key.value));
+          if(dir&&['ltr','rtl','auto'].includes(dir.value.value)&&!seen.has('inputDir'))add('inputDir','inputDir={'+cut(source,dir.value)+'}');
+        }
+      }
+      else fail('Unsupported native ID property '+k);
+    }
+    if(!hook||!seen.has('maxLength'))fail('Missing native ID hook/limit');
+    for(const a of input.openingElement.attributes) {
+      const k=name(a);
+      if(k==='inputProps')continue;
+      if(k==='classes') {
+        const o=a.value&&a.value.expression;
+        if(!o||o.type!=='ObjectExpression'||o.properties.length!==1||o.properties[0].key.name!=='root')fail('Unexpected input classes');
+        classes=cut(source,o.properties[0].value);continue;
+      }
+      if(k==='title'){title=cut(source,a.value);continue;}
+      if(k==='className'){className=cut(source,a.value);continue;}
+      if(['size','variant','style','margin','fullWidth'].includes(k))continue;
+      if(['id','name','error','value','defaultValue','onChange','onBlur','onFocus','onKeyDown','placeholder','disabled','required','readOnly','type','autoComplete','aria-label','aria-describedby','aria-labelledby'].includes(k))add(k,cut(source,a));
+      else fail('Unsupported ID input attr '+k);
+    }
+    if(!['id','name','error','value','onChange'].every(k=>seen.has(k)))fail('Missing controlled ID props');
+    if(nativeLabel&&seen.has('aria-label'))fail('Conflicting ID accessible names');
+    if(nativeLabel)props.push('aria-label={'+nativeLabel+'}');
+    else if(!seen.has('aria-label'))props.push('aria-label='+(title||'"ת.ז. עמית"'));
+    if(className&&classes)fail('Combined input classes need review');
+    if(className||classes)props.push('className='+(className||'{'+classes+'}'));
+    // Menora Input does not expose arbitrary native data attributes; preserve the legacy hook
+    // on the immediate wrapper rather than bypass the public contract.
+    const indent=' '.repeat(Math.min(input.loc.start.column,48));
+    change(input,'<div data-mnr-bo={'+hook+'}>\n'+indent+'    <PocRowInput\n'+indent+'        size="small"\n'+indent+'        fullWidth\n'+indent+'        '+props.join('\n'+indent+'        ')+'\n'+indent+'    />\n'+indent+'</div>');
+  }
+  return apply(source);
+}
+function extractRow(source, parser) {
+  const original=astHelpers(source,parser);
+  const originalComponent=original.component('ReportsAndApprovalsListItem');
+  const originalReturn=original.one(originalComponent.init.body.body.filter(n=>n.type==='ReturnStatement'),'row return');
+  // Control migration is applied only to the exact eight original controls and two ID fields.
+  let s=replaceRowControls(source,parser);
+  let h=astHelpers(s,parser);
+  const {ast,raw,visit,one,jsx,attr,expr,prop,children,edit,replace,component}=h;
+  const d=component('ReportsAndApprovalsListItem');
+  const ret=one(d.init.body.body.filter(n=>n.type==='ReturnStatement'),'row return');
+  const statements=d.init.body.body.filter(n=>n!==ret);
+  const desktop=one(visit(ret,n=>jsx(n)==='ReportsAndApprovalsListItemStyle'),'desktop branch');
+  const mobile=one(visit(ret,n=>jsx(n)==='MobileStyle'),'mobile branch');
+  const unbox=n=>n.type==='JSXExpressionContainer'?n.expression:n;
+  const branch=(root,neg)=>one(visit(root,n=>n.type==='LogicalExpression'&&n.operator==='&&'&&(neg?n.left.type==='UnaryExpression'&&n.left.operator==='!'&&n.left.argument.name==='showDeleteWindow':n.left.type==='Identifier'&&n.left.name==='showDeleteWindow')),neg?'normal row':'confirmation row');
+  const deletion=branch(desktop,false),normal=branch(desktop,true),mobileDelete=branch(mobile,false),mobileNormal=branch(mobile,true);
+  if(jsx(normal.right)!=='Grid')throw Error('Unexpected normal grid');
+
+  function confirmation(outer) {
+    const buttons=visit(outer,n=>jsx(n)==='PocRowIconButton');
+    if(buttons.length!==2)throw Error('Expected two confirmation actions');
+    const titles=visit(outer,n=>jsx(n)==='div'&&prop(n,'className')==='delete-title');
+    if(titles.length>1)throw Error('Ambiguous deletion text');
+    const words=visit(outer,(n,parents)=>n.type==='JSXText'&&n.value.trim()&&!parents.some(p=>buttons.includes(p)));
+    const title=titles.length ? s.slice(titles[0].openingElement.end,titles[0].closingElement.start).trim() : words.length===1 ? raw(words[0]).trim() : null;
+    if(!title)throw Error('Cannot identify original deletion text');
+    return {title, buttons:buttons.map(n=>{ const hook=attr(n,'className'); return hook&&raw(hook).includes('delete_row_')?raw(n).slice(0,hook.start-n.start)+raw(n).slice(hook.end-n.start):raw(n);})};
+  }
+  const desktopConfirmation=confirmation(deletion.right),mobileConfirmation=confirmation(mobileDelete.right);
+  // Use the original Grid children as cell contents, retaining accessibility/tracking
+  // attributes on an inner div, not on the native table cell.
+  function simplifyCell(n) {
+    if(!attr(n,'item')||attr(n,'container')||!n.closingElement)throw Error('Unexpected Grid cell');
+    const attributes=n.openingElement.attributes.filter(a=>a.type==='JSXAttribute'&&!['item','xs','sm','md','lg','xl','spacing','direction','alignItems','justify','alignContent'].includes(a.name.name));
+    if(attributes.some(a=>!(/^(aria-|data-)/.test(a.name.name)||['className','id','key','role'].includes(a.name.name))))throw Error('Unknown Grid cell property');
+    if(n.openingElement.attributes.some(a=>a.type!=='JSXAttribute'))throw Error('Unexpected Grid spread');
+    let content=s.slice(n.openingElement.end,n.closingElement.start);
+    const wrappers=visit(n,x=>jsx(x)==='GridRowStyle');
+    const changes=[];
+    for(const w of wrappers){
+      const a=w.openingElement.attributes;
+      if(a.length) {
+        changes.push({start:w.openingElement.name.start,end:w.openingElement.name.end,text:'div'});
+        if(w.closingElement)changes.push({start:w.closingElement.name.start,end:w.closingElement.name.end,text:'div'});
+      }else{
+        changes.push(replace(w.openingElement,w.openingElement.selfClosing?'':''));
+        if(w.closingElement)changes.push(replace(w.closingElement,''));
+      }
+    }
+    for(const c of changes.sort((a,b)=>b.start-a.start))content=content.slice(0,c.start-n.openingElement.end)+c.text+content.slice(c.end-n.openingElement.end);
+    if(!content.trim())return 'null';
+    return attributes.length?'<div '+attributes.map(a=>a.name.name==='aria-labelledby'&&a.value?.value==='employment-period'?'aria-label="תקופת עבודה"':raw(a)).join(' ')+ '>'+content+'</div>':'<>'+content+'</>';
+  }
+  // Split the original six cells by structure, keeping their guards verbatim.
+  function project(n) {
+    n=unbox(n);
+    if(jsx(n)==='Grid')return [simplifyCell(n)];
+    if(n.type==='JSXFragment')return children(n).flatMap(project);
+    if(jsx(n)==='MuiPickersUtilsProvider')return children(n).flatMap(project).map(x=>raw(n.openingElement)+x+raw(n.closingElement));
+    if(n.type==='ConditionalExpression'){
+      const a=project(n.consequent),b=project(n.alternate);
+      if(a.length!==b.length)throw Error('Conditional cell counts differ');
+      return a.map((x,i)=>'('+raw(n.test)+') ? ('+x+') : ('+b[i]+')');
+    }
+    if(n.type==='LogicalExpression'&&n.operator==='&&')return project(n.right).map(x=>'('+raw(n.left)+') && ('+x+')');
+    if(n.type==='NullLiteral')return ['null'];
+    throw Error('Unsupported desktop cell expression: '+n.type);
+  }
+  let groups=children(normal.right).map(n=>({node:unbox(n),cells:project(n)}));
+  const widths=groups.map(g=>g.cells.length).join(',');
+  if(widths==='1,2,2,1,1,1') {
+    const a=groups[1],b=groups[2];
+    // Require complementary equality guards for the two separate date branches.
+    const signature=n=>{
+      if(n.type==='LogicalExpression'&&['&&','||'].includes(n.operator))return [n.operator,signature(n.left),signature(n.right)];
+      if(n.type==='BinaryExpression'&&['===','!=='].includes(n.operator))return [n.operator,raw(n.left).replace(/\s/g,''),raw(n.right).replace(/\s/g,'')];
+      throw Error('Unexpected date guard');
+    };
+    const opposite=v=>v[0]==='&&'||v[0]==='||'?[v[0]==='&&'?'||':'&&',opposite(v[1]),opposite(v[2])]:[v[0]==='==='?'!==':'===',v[1],v[2]];
+    if(a.node.operator!=='&&'||b.node.operator!=='&&'||JSON.stringify(opposite(signature(a.node.left)))!==JSON.stringify(signature(b.node.left)))throw Error('Date guards not complementary');
+    const left=project(a.node.right),right=project(b.node.right);
+    groups.splice(1,2,{cells:left.map((x,i)=>'('+raw(a.node.left)+') ? ('+x+') : ('+right[i]+')')});
+  } else if(widths!=='1,2,1,1,1')throw Error('Unexpected original desktop cell groups: '+widths);
+  const cells=groups.flatMap(g=>g.cells);
+  if(cells.length!==6)throw Error('Expected six cells');
+  const mobileDeleteContainer=one(visit(mobile,n=>n.type==='JSXExpressionContainer'&&n.expression===mobileDelete),'mobile deletion container');
+  const mobileNormalContainer=one(visit(mobile,n=>n.type==='JSXExpressionContainer'&&n.expression===mobileNormal),'mobile body container');
+  let mobileOutput=raw(mobile);
+  for(const change of [replace(mobileDeleteContainer,''),replace(mobileNormalContainer,raw(mobileNormal.right))].sort((a,b)=>b.start-a.start)){
+    mobileOutput=mobileOutput.slice(0,change.start-mobile.start)+change.text+mobileOutput.slice(change.end-mobile.start);
+  }
+
+  mobileOutput=mobileOutput.replace(/aria-labelledby\s*=\s*["']employment-period["']/g, 'aria-label="תקופת עבודה"');
+  const states=new Map(),effects=new Map(),setup=[],handlers=[];
+  const fieldNames=['data','status','id','showDeleteWindow','startDate','endDate','errorId','errorStartDate','errorEndDate'];
+  for(const st of statements){
+    if(st.type==='VariableDeclaration'&&st.declarations.length===1){
+      const dec=st.declarations[0],call=dec.init;
+      if(call?.type==='CallExpression'&&call.callee.name==='useState'){
+        if(dec.id.type!=='ArrayPattern'||dec.id.elements.length!==2||call.arguments.length>1)throw Error('Unknown row state declaration');
+        const field=dec.id.elements[0].name;
+        if(!fieldNames.includes(field)||states.has(field))throw Error('Unknown row state field '+field);
+        states.set(field,call.arguments[0]?raw(call.arguments[0]):'undefined');
+        continue;
+      }
+      if(dec.id.name==='initDeleteWindow')continue; // DOM focus timer replaced by Dialog.
+      if(/^handle/.test(dec.id.name)){
+        handlers.push(st);
+        continue;
+      }
+      setup.push(st);
+      continue;
+    }
+    if(st.type==='ExpressionStatement'&&st.expression.type==='CallExpression'&&st.expression.callee.name==='useEffect'){
+      const [callback,deps]=st.expression.arguments;
+      if(callback?.body?.type!=='BlockStatement'||deps?.type!=='ArrayExpression')throw Error('Unexpected row effect');
+      const key=deps.elements.map(raw).join(',').replace(/\s/g,'');
+      if(!['props.data','','id,startDate,endDate'].includes(key)||effects.has(key))throw Error('Unexpected row effect dependencies');
+      effects.set(key,callback);
+      continue;
+    }
+    throw Error('Unexpected row statement (not a state, effect, or local declaration)');
+  }
+  if(states.size!==fieldNames.length||effects.size!==3)throw Error('Row state/effect structure differs from reviewed source');
+  // The first two effects are only state copies/initialization. Never discard side effects.
+  for(const key of ['props.data','']){
+    const calls=visit(effects.get(key),n=>n.type==='CallExpression');
+    if(calls.some(n=>n.callee.type!=='Identifier'||!['setData','setStatus','setErrorId','setErrorStartDate','setErrorEndDate','setId','setStartDate','setEndDate'].includes(n.callee.name)))throw Error('Original initialization has an additional side effect');
+  }
+  const validation=effects.get('id,startDate,endDate').body;
+  const statusDecl=one(visit(validation,n=>n.type==='VariableDeclarator'&&n.id.name==='status'),'validation status binding');
+  if(statusDecl.init?.type!=='MemberExpression'||statusDecl.init.property.name!=='status'||statusDecl.init.object?.callee?.name!=='addStatusToReportsAndApprovalsItem')throw Error('Original validation call changed');
+  const validationChanges=[];
+  for(const n of visit(validation,(n,parents)=>n.type==='Identifier'&&n.name==='status'&&!(parents.at(-1)?.type==='MemberExpression'&&parents.at(-1).property===n&&!parents.at(-1).computed)&&!(parents.at(-1)?.type==='ObjectProperty'&&parents.at(-1).key===n&&!parents.at(-1).computed))){
+    validationChanges.push(replace(n,'validationStatus'));
+  }
+  const setters={setStatus:'status',setErrorId:'errorId',setErrorStartDate:'errorStartDate',setErrorEndDate:'errorEndDate'};
+  for(const call of visit(validation,n=>n.type==='CallExpression'&&Object.hasOwn(setters,n.callee.name))){
+    if(call.arguments.length!==1)throw Error('Unexpected validation state setter');
+    // Only change the setter prefix/suffix so the original status conditions and values survive.
+    validationChanges.push({start:call.start,end:call.arguments[0].start,text:setters[call.callee.name]+' = '});
+    validationChanges.push({start:call.arguments[0].end,end:call.end,text:''});
+  }
+  if(!Object.keys(setters).every(name=>visit(validation,n=>n.type==='CallExpression'&&n.callee.name===name).length>0))throw Error('Missing original status assignment');
+  let validationBody=s.slice(validation.start+1,validation.end-1);
+  for(const c of validationChanges.sort((a,b)=>b.start-a.start))validationBody=validationBody.slice(0,c.start-validation.start-1)+c.text+validationBody.slice(c.end-validation.start-1);
+  const localize=text=>text.replace(/\bprops\.data\b/g,'data');
+  const prefixHandlers=handlers.map(st=>localize(raw(st)).replace(/\bhandleUpdate\b/g,'saveRecord').replace(/\bprops\.updateRecord\b/g,'handleUpdate'));
+  if(!handlers.some(st=>st.declarations[0].id.name==='handleUpdate'))throw Error('Original save handler missing');
+  const localizeUi=text=>localize(text).replace(/\bhandleUpdate\b/g,'saveRecord').replace(/\bprops\.deleteRecord\b/g,'deleteSelectedRecord').replace(/\bsetShowDeleteWindow\s*\(\s*false\s*\)/g,'setDeleteIndex(null)');
+  const actionCell='<div className="record-actions">{'+cells[4]+'}{'+cells[5]+'}</div>';
+  const cellNames=['id','startDate','endDate','status','actions','mobile'];
+  const allCells=[...cells.slice(0,4),actionCell,mobileOutput];
+  // Keep only the statements that really moved from the old row; newly inserted
+  // blocks are indented as part of their new scope. The rest of the modal is not formatted.
+  const moved=(text,indent)=>{
+    const lines=text.replace(/\r\n/g,'\n').split('\n');
+    const nonEmpty=lines.slice(1).filter(x=>x.trim());
+    const originalIndent=nonEmpty.length?Math.min(...nonEmpty.map(x=>x.match(/^\s*/)[0].length)):0;
+    return ' '.repeat(indent)+lines[0]+lines.slice(1).map(x=>'\n'+(x.trim()?' '.repeat(indent)+x.slice(originalIndent):'')).join('');
+  };
+  const cases=cellNames.map((name,i)=>{
+    const ui=localizeUi(allCells[i]);
+    return '            case "'+name+'":\n                return (\n                    '+formatUi(ui,parser,20)+'\n                );';
+  }).join('\n');
+  const renderRecord='    const renderRecord = (data, column) => {\n'+
+    setup.map(st=>moved(localize(raw(st)),8)).join('\n')+'\n'+
+    '        const draft = drafts.get(data.index) || {};\n'+
+    ['id','startDate','endDate'].map(name=>'        const '+name+' = Object.prototype.hasOwnProperty.call(draft, "'+name+'") ? draft.'+name+' : '+localize(states.get(name))+';').join('\n')+'\n'+
+    '        if (!validationCache.has(data.index)) {\n            let status, errorId, errorStartDate, errorEndDate;\n'+moved(localize(validationBody.trim()),12)+'\n            validationCache.set(data.index, { status, errorId, errorStartDate, errorEndDate });\n        }\n'+
+    '        const { status, errorId, errorStartDate, errorEndDate } = validationCache.get(data.index);\n\n'+
+    '        const setId = value => updateDraft(data.index, "id", value);\n'+
+    '        const setStartDate = value => updateDraft(data.index, "startDate", value);\n'+
+    '        const setEndDate = value => updateDraft(data.index, "endDate", value);\n\n'+
+    prefixHandlers.map(handler=>moved(handler,8)).join('\n\n')+'\n\n'+
+    '        switch (column) {\n'+cases+'\n            default:\n                return null;\n        }\n    };';
+  // A single confirmation dialog, outside the cells. Preserve differing
+  // desktop/mobile action callbacks if the old versions were not identical.
+  const buttonText=confirmation=>'<>'+confirmation.buttons.map(localizeUi).join('\n')+'</>';
+  const desktopButtons=buttonText(desktopConfirmation),mobileButtons=buttonText(mobileConfirmation);
+  const canonical=text=>text.replace(/\s+/g,' ').trim();
+  const footer=canonical(desktopButtons)===canonical(mobileButtons)?desktopButtons:'props.isDesktop ? ('+desktopButtons+') : ('+mobileButtons+')';
+  const title=desktopConfirmation.title===mobileConfirmation.title?JSON.stringify(desktopConfirmation.title):'props.isDesktop ? '+JSON.stringify(desktopConfirmation.title)+' : '+JSON.stringify(mobileConfirmation.title);
+  const deleteDialog='<PocRowDialog open={Boolean(data)} onOpenChange={open => { if (!open) setDeleteIndex(null); }} title={'+title+'} size="small" closeOnBackdropClick={false} dir="rtl" closeLabel="ביטול" footer={'+footer+'} />';
+  const renderDeleteDialog='    const renderDeleteDialog = data => (\n        '+formatUi(deleteDialog,parser,8)+'\n    );';
+  const imports=ast.program.body.filter(n=>n.type==='ImportDeclaration').map(raw);
+  const extras=ast.program.body.filter(n=>n.type!=='ImportDeclaration'&&n.type!=='ExportDefaultDeclaration'&&!(n.type==='VariableDeclaration'&&n.declarations.some(x=>['ReportsAndApprovalsListItem','GridRowStyle','ReportsAndApprovalsListItemStyle','mapToState'].includes(x.id.name)))).map(raw);
+  return {renderRecord,renderDeleteDialog,imports,extras,original};
+}
+const tableMarkup = `<DataTable
+    label={title}
+    rows={originalData}
+    columns={columns}
+    getRowId={row => row.index}
+    state={{ page: page - 1, pageSize: totalShowRecordsOnPage, query: "" }}
+    onStateChange={state => setCurrentPage(state.page + 1)}
+    rowsPerPageOptions={[totalShowRecordsOnPage]}
+    paginationLabels={paginationLabels}
+    emptyLabel="אין רשומות"
+/>`;
+const mobileMarkup = `<>
+    {visibleRecords.map(data => (
+        <React.Fragment key={data.index}>
+            {renderRecord(data, "mobile")}
+        </React.Fragment>
+    ))}
+    <Pagination
+        {...paginationLabels}
+        count={originalData.length}
+        page={page - 1}
+        rowsPerPage={totalShowRecordsOnPage}
+        rowsPerPageOptions={[totalShowRecordsOnPage]}
+        variant="numbered"
+        showFirstButton
+        showLastButton
+        onPageChange={nextPage => setCurrentPage(nextPage + 1)}
+        onRowsPerPageChange={() => {}}
+    />
+</>`;
+
+function cleanSummary(markup,parser){
+  // Strip only visual null placeholders and unlabelled div wrappers that
+  // contain no meaningful content. Retain every original status expression.
+  while(true){
+    const h=astHelpers('const x = ('+markup+');',parser);
+    const edits=[];
+    const unneeded=h.visit(h.ast,n=>n.type==='JSXExpressionContainer'&&n.expression.type==='NullLiteral');
+    for(const n of unneeded)edits.push(h.replace(n,''));
+    for(const n of h.visit(h.ast,(n,p)=>h.jsx(n)==='div'&&['JSXElement','JSXFragment'].includes(p.at(-1)?.type))){
+      if(n.openingElement.attributes.length||!n.closingElement)continue;
+      const content=h.children(n);
+      if(content.length===0)edits.push(h.replace(n,''));
+      else if(content.every(x=>['JSXElement','JSXFragment'].includes(x.type)||x.type==='JSXExpressionContainer'&&h.visit(x,y=>['JSXElement','JSXFragment'].includes(y.type)).length))edits.push(h.replace(n,markup.slice(n.openingElement.end-'const x = ('.length,n.closingElement.start-'const x = ('.length)));
+    }
+    // No overlapping deletions.
+    const changes=edits.filter(e=>!edits.some(p=>p!==e&&p.start<=e.start&&p.end>=e.end&&(p.start<e.start||p.end>e.end)));
+    if(!changes.length)break;
+    const next=h.edit(changes);
+    markup=next.slice('const x = ('.length,-2);
+  }
+  return markup;
+}
+
+function migratePaging(source,parser,row){
+  const h=astHelpers(source,parser),{ast,raw,visit,one,edit,replace,component}=h;
+  const modal=component('MultipleEmployeeCompensationEditModal');
+  const body=modal.init.body.body;
+  const ret=one(body.filter(n=>n.type==='ReturnStatement'),'modal return');
+  const state=one(body.filter(n=>n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.type==='ArrayPattern'&&d.id.elements.map(x=>x.name).join(',')==='data,setData')),'old page state');
+  const declarations=name=>one(body.filter(n=>n.type==='VariableDeclaration'&&n.declarations.some(d=>d.id.name===name)),name);
+  const go=declarations('goToPage'),del=declarations('deleteRecord'),handleDelete=declarations('handleDelete');
+  // Remove page-only functions only if their calls are known UI state operations.
+  for(const node of [go,del]){
+    const unexpected=visit(node,n=>n.type==='CallExpression'&&!(n.callee.type==='Identifier'&&['setData','setCurrentPage','goToPage'].includes(n.callee.name))&&!(n.callee.type==='MemberExpression'&&['slice','push'].includes(n.callee.property.name)));
+    if(unexpected.length)throw Error('Legacy page function contains another operation');
+  }
+  const edits=[];
+  // Remove complete declarations/comments only where they belong to removed paging.
+  function removeStatement(n){
+    let start=n.start,end=n.end;
+    const startLine=source.lastIndexOf('\n',start-1)+1;
+    if(!source.slice(startLine,start).trim())start=startLine;
+    const nextLine=source.indexOf('\n',end);
+    if(nextLine>=0&&!source.slice(end,nextLine).trim())end=nextLine+1;
+    edits.push({start,end,text:''});
+  }
+  [state,go,del].forEach(removeStatement);
+  const withinRemoved= n=>[state,go,del].some(x=>x.start<=n.start&&x.end>=n.end);
+  const dataWrites=visit(modal,n=>n.type==='ExpressionStatement'&&n.expression.type==='CallExpression'&&n.expression.callee.name==='setData'&&!withinRemoved(n));
+  if(dataWrites.length!==1||dataWrites[0].expression.arguments[0]?.callee?.property?.name!=='slice')throw Error('Expected one original page slice in modal initialization');
+  removeStatement(dataWrites[0]);
+  const deleteCalls=visit(handleDelete,n=>n.type==='ExpressionStatement'&&n.expression.type==='CallExpression'&&n.expression.callee.name==='deleteRecord');
+  if(deleteCalls.length!==1)throw Error('Original delete handler must dispatch and update the old page');
+  const indexArg=deleteCalls[0].expression.arguments[0];
+  if(indexArg?.type!=='Identifier')throw Error('Unexpected original delete index');
+  edits.push(replace(deleteCalls[0],'setOriginalData(previous => previous.filter(item => item.index !== '+raw(indexArg)+'));'));
+  // The old data.length checks now use the complete list, never the displayed page.
+  for(const n of visit(modal,n=>n.type==='MemberExpression'&&!n.computed&&n.object.name==='data'&&n.property.name==='length'&&!withinRemoved(n))){
+    if(edits.some(e=>e.start<=n.start&&e.end>=n.end))continue;
+    edits.push(replace(n.object,'originalData'));
+  }
+  // Strip obsolete visual comments belonging to the two removed page functions.
+  for(const n of [go,del]){
+    for(const c of n.leadingComments||[]){
+      if(/(?:forward to page|delete record)/i.test(c.value)&&!edits.some(e=>e.start<=c.start&&e.end>=c.end)){
+        const start=source.lastIndexOf('\n',c.start-1)+1,end=source.indexOf('\n',c.end);
+        if(end>=0&&!source.slice(start,c.start).trim()&&!source.slice(c.end,end).trim())edits.push({start,end:end+1,text:''});
+      }
+    }
+  }
+  let output=edit(edits);
+  let tree=astHelpers(output,parser);
+  const d=tree.component('MultipleEmployeeCompensationEditModal');
+  // Fail instead of guessing if there are other references to the deleted slice.
+  if(tree.visit(d,n=>n.type==='Identifier'&&['setData','goToPage','deleteRecord'].includes(n.name)).length)throw Error('Another old paging reference remains');
+  const r=tree.one(d.init.body.body.filter(n=>n.type==='ReturnStatement'),'modal return');
+  const insertStart=output.lastIndexOf('\n',r.start-1)+1;
+  if(output.slice(insertStart,r.start).trim())throw Error('Cannot insert declarations at the original return boundary');
+  const newSection=`
+    const [drafts, setDrafts] = useState(() => new Map());
+    const [deleteIndex, setDeleteIndex] = useState(null);
+    const page = Math.max(1, Math.min(currentPage, Math.ceil(originalData.length / totalShowRecordsOnPage)));
+    const visibleRecords = originalData.slice((page - 1) * totalShowRecordsOnPage, page * totalShowRecordsOnPage);
+    const recordToDelete = originalData.find(record => record.index === deleteIndex);
+
+    // Discard drafts for records that leave the page, as the old keyed rows did.
+    useEffect(() => {
+        if (page !== currentPage) setCurrentPage(page);
+        const visible = new Set(visibleRecords.map(record => record.index));
+        setDrafts(previous => {
+            const next = new Map([...previous].filter(([index]) => visible.has(index)));
+            return next.size === previous.size ? previous : next;
+        });
+    }, [originalData, page, currentPage, totalShowRecordsOnPage]);
+
+    const updateDraft = (index, field, value) => {
+        setDrafts(previous => {
+            const next = new Map(previous);
+            next.set(index, { ...previous.get(index), [field]: value });
+            return next;
+        });
+    };
+
+    const validationCache = new Map();
+
+    const initDeleteWindow = index => setDeleteIndex(index);
+
+    const deleteSelectedRecord = index => {
+        handleDelete(index);
+        setDeleteIndex(null);
+    };
+
+`+row.renderRecord+'\n\n'+row.renderDeleteDialog+`
+
+    const columns = [
+        { id: "id", header: "ת.ז עמית", renderCell: row => renderRecord(row, "id") },
+        { id: "startDate", header: "תאריך תחילת עבודה", renderCell: row => renderRecord(row, "startDate") },
+        { id: "endDate", header: "תאריך סיום עבודה", renderCell: row => renderRecord(row, "endDate") },
+        { id: "status", header: "סטטוס רשומה", renderCell: row => renderRecord(row, "status") },
+        { id: "actions", header: "פעולות", renderCell: row => renderRecord(row, "actions") }
+    ];
+
+    const paginationLabels = {
+        labelRowsPerPage: "רשומות בעמוד",
+        labelDisplayedRows: ({ from, to, count }) => "מציג " + from + "-" + to + " רשומות מתוך " + count,
+        getItemAriaLabel: action => ({ first: "דף ראשון", previous: "דף קודם", next: "דף הבא", last: "דף אחרון" })[action],
+        getPageAriaLabel: page => "דף מספר " + page
+    };
+
+`;
+  // Add the delete dialog once, after the two responsive dialog branches.
+  if(r.argument.type!=='JSXFragment')throw Error('Expected root fragment enclosing modal branches');
+  const closing=r.argument.closingFragment;
+  const closeIndent=output.slice(output.lastIndexOf('\n',closing.start-1)+1,closing.start);
+  const deleteMarkup='    {recordToDelete && renderDeleteDialog(recordToDelete)}\n'+closeIndent;
+  output=tree.edit([{start:insertStart,end:insertStart,text:newSection},{start:closing.start,end:closing.start,text:deleteMarkup}]);
+  return output;
+}
+
+// The old responsive branches differ in content, not in dialog ownership.
+// Consolidate them only when both guards are exactly desktop/mobile.
+function combineResponsiveDialogs(source,parser){
+  const h=astHelpers(source,parser);
+  const modal=h.component('MultipleEmployeeCompensationEditModal');
+  const ret=h.one(modal.init.body.body.filter(n=>n.type==='ReturnStatement'),'modal return');
+  if(ret.argument.type!=='JSXFragment')throw Error('Original modal root is not a fragment');
+  const branches=h.children(ret.argument).filter(n=>n.type==='JSXExpressionContainer'&&n.expression.type==='LogicalExpression'&&n.expression.operator==='&&'&&h.jsx(n.expression.right)==='PocReportDialog');
+  if(branches.length!==2)return source;
+  const [desktop,mobile]=branches;
+  const key=n=>h.raw(n.expression.left).replace(/\s/g,'');
+  if(key(desktop)!=='props.isDesktop'||key(mobile)!=='!props.isDesktop')return source;
+  const between=source.slice(desktop.end,mobile.start);
+  if(between.trim())return source;
+  const [a,b]=[desktop,mobile].map(n=>n.expression.right);
+  const attributes=n=>new Map(n.openingElement.attributes.map(attr=>{
+    if(attr.type!=='JSXAttribute')throw Error('Unexpected migrated dialog property');
+    return [attr.name.name,attr];
+  }));
+  const da=attributes(a),db=attributes(b);
+  const toExpression=attr=>!attr?'undefined':!attr.value?'true':attr.value.type==='JSXExpressionContainer'?h.raw(attr.value.expression):JSON.stringify(attr.value.value);
+  const props=[...new Set([...da.keys(),...db.keys()])].map(name=>{
+    const x=da.get(name),y=db.get(name);
+    if(x&&y&&h.raw(x).replace(/\s+/g,' ')===h.raw(y).replace(/\s+/g,' '))return h.raw(x);
+    return name+'={props.isDesktop ? ('+toExpression(x)+') : ('+toExpression(y)+')}';
+  });
+  const content=n=>h.one(h.children(n).filter(child=>h.jsx(child)==='PocReportContent'),'dialog content');
+  const children=n=>source.slice(n.openingElement.end,n.closingElement.start);
+  const markup='<PocReportDialog '+props.join(' ')+'><PocReportContent>{props.isDesktop ? (<>\n'+children(content(a))+'\n</>) : (<>\n'+children(content(b))+'\n</>)}</PocReportContent></PocReportDialog>';
+  // Shared dialog remains mounted at responsive breakpoints; old responsive
+  // content and its exact conditions are retained.
+  return h.edit([{start:desktop.start,end:mobile.end,text:formatUi(markup,parser,desktop.loc.start.column)}]);
+}
+/**
+ * Transform only the consumer modal's presentation, using the actually installed
+ * source and Babel's JSX AST locations rather than OCR for business expressions.
+ */
+function transformModal(source, parser) {
+  const fail = message => { throw new Error('MultipleEmployeeCompensationEditModal.js: ' + message); };
+  const parse = value => parser.parse(value, { sourceType: 'unambiguous', plugins: ['jsx'] });
+  const ast = parse(source);
+  const top = ast.program.body;
+  const isNode = n => n && typeof n.type === 'string' && Number.isInteger(n.start) && Number.isInteger(n.end);
+  const walk = (n, fn, parents = []) => {
+    if (!isNode(n)) return;
+    fn(n, parents);
+    for (const [k, v] of Object.entries(n)) {
+      if (['loc', 'extra', 'leadingComments', 'trailingComments', 'innerComments'].includes(k)) continue;
+      if (Array.isArray(v)) v.forEach(x => walk(x, fn, [...parents, n]));
+      else if (isNode(v)) walk(v, fn, [...parents, n]);
+    }
+  };
+  const collect = (n, pred) => { const result = []; walk(n, (node, parents) => { if (pred(node, parents)) result.push({ node, parents }); }); return result; };
+  const span = n => source.slice(n.start, n.end);
+  const name = n => n && n.type === 'JSXElement' && n.openingElement.name.type === 'JSXIdentifier' ? n.openingElement.name.name : '';
+  const attr = (n, key) => n.openingElement.attributes.find(a => a.type === 'JSXAttribute' && a.name.name === key);
+  const expression = a => a && a.value && a.value.type === 'JSXExpressionContainer' ? span(a.value.expression) : undefined;
+  const attrText = a => a && a.value && a.value.type === 'StringLiteral' ? a.value.value : undefined;
+  const childSource = n => source.slice(n.openingElement.end, n.closingElement.start);
+  const checkOne = (items, message) => items.length === 1 ? items[0] : fail(message + ' (found ' + items.length + ')');
+  const edit = (value, edits, base = 0) => {
+    const ordered = edits.map(change=>{
+      if(base!==0||change.text!=='')return change;
+      const line=value.lastIndexOf('\n',change.start-1)+1;
+      const next=value.indexOf('\n',change.end);
+      return !value.slice(line,change.start).trim()&&next>=0&&!value.slice(change.end,next).trim()?{...change,start:line,end:next+1}:change;
+    }).sort((a,b) => b.start - a.start);
+    let end = base + value.length;
+    for (const change of ordered) {
+      if (change.end > end || change.start < base || change.end < change.start) fail('overlapping or out-of-range edits');
+      value = value.slice(0, change.start - base) + change.text + value.slice(change.end - base);
+      end = change.start;
+    }
+    return value;
+  };
+  const component = checkOne(top.flatMap(n => n.type === 'VariableDeclaration' ? n.declarations : []).filter(n => n.id.name === 'MultipleEmployeeCompensationEditModal'), 'expected the original component declaration');
+  if (component.init.type !== 'ArrowFunctionExpression' || component.init.body.type !== 'BlockStatement') fail('unexpected component body');
+  const statements = component.init.body.body;
+  const returnNode = checkOne(statements.filter(n => n.type === 'ReturnStatement'), 'expected one top-level return');
+  const dialogs = collect(returnNode, n => ['Dialog', 'MuiDialog'].includes(name(n)));
+  if (dialogs.length !== 2) fail('expected desktop and mobile original Dialog branches');
+  const exports = top.filter(n => n.type === 'ExportDefaultDeclaration');
+  if (exports.length !== 1 || !span(exports[0]).includes('MultipleEmployeeCompensationEditModal')) fail('original Redux export not found');
+  const businessNames = ['goToPage', 'handleClose', 'deleteRecord', 'handleUpdate', 'submitButton', 'submitReportsToServer'];
+  const prefix = source.slice(component.init.body.start, returnNode.start);
+  for (const business of businessNames) if (!new RegExp('\\b' + business + '\\b').test(prefix)) fail('expected business binding: ' + business);
+
+  // Select one visual subtree and retain the exact pure conditional ancestors
+  // that controlled whether it rendered in the original branch.
+  function guarded(text, target, root, containedInExpression = false) {
+    const path = checkOne(collect(root, n => n === target), 'cannot locate source subtree').parents;
+    for (let i = path.length - 1; i >= 0; i--) {
+      const node = path[i], child = i === path.length - 1 ? target : path[i+1];
+      if (node === root) continue;
+      if (node.type === 'LogicalExpression' && child === node.right) {
+        if (node.operator !== '&&') fail('unsupported render guard: ' + node.operator);
+        text = '{(' + span(node.left) + ') && (' + text.replace(/^\{([\s\S]*)\}$/, '$1') + ')}';
+      } else if (node.type === 'ConditionalExpression' && (child === node.consequent || child === node.alternate)) {
+        const condition = span(node.test);
+        text = '{(' + (child === node.consequent ? condition : '!(' + condition + ')') + ') && (' + text.replace(/^\{([\s\S]*)\}$/, '$1') + ')}';
+      } else if (node.type === 'CallExpression' || node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') {
+        if (!containedInExpression) fail('unexpected callback around extracted render subtree');
+      }
+    }
+    return text;
+  }
+  let desktopCount = 0;
+  const edits = dialogs.map(({node: branch, parents}) => {
+    const isDesktop = collect(branch, n => name(n) === 'FormRow').length === 1;
+    if (isDesktop) desktopCount++;
+    const opened = expression(attr(branch, 'open'));
+    if (!opened) fail('cannot recover exact original open expression');
+    const closeLinks = collect(branch, n => {
+      if (n.type !== 'JSXElement') return false;
+      const handler = expression(attr(n, 'onClick'));
+      return handler && /\bhandleClose\b/.test(handler);
+    });
+    const closeControl = checkOne(closeLinks, 'expected one visible exit-confirmation action').node;
+    const closeHandler = expression(attr(closeControl, 'onClick'));
+    if (!/^\s*(?:handleClose\s*$|\(\s*\)\s*=>)/.test(closeHandler)) fail('close action uses an event or unexpected parameters');
+    const closeLabel = attr(closeControl, 'aria-label');
+    const closeLabelText = closeLabel ? 'closeLabel=' + span(closeLabel.value) : 'closeLabel="סגירה"';
+
+    const titleNodes = collect(branch, (n, parents) => n.type === 'JSXExpressionContainer' && n.expression.type === 'Identifier' && n.expression.name === 'title' && parents[parents.length - 1].type === 'JSXElement');
+    const titleNode = checkOne(titleNodes, 'could not locate exact title content').node;
+    const titlePath = checkOne(collect(branch, n => n === titleNode), 'title location').parents;
+    const titleContainer = [...titlePath].reverse().find(n => ['DialogTitle', 'MuiDialogTitle'].includes(name(n)));
+    // Preserve the optional original subtitle (without inheriting old heading styles).
+    const headings = collect(branch, n => name(n) === 'h2' || ['div','span','p'].includes(name(n)) && /^classes\.h2(?:Mobile)?$/.test(expression(attr(n,'className')) || ''));
+    const subtitle = headings.filter(({node}) => !(node.start <= titleNode.start && node.end >= titleNode.end));
+    // A summary can have its own heading; it is not the dialog subtitle.
+    const headerSubtitles = subtitle.filter(({node,parents}) => !parents.some(n => ['Container','ContainerMobile'].includes(name(n))));
+    if (headerSubtitles.length > 1) fail('multiple non-summary subtitles; cannot locate description safely');
+    let description = '';
+    if (headerSubtitles.length) {
+      const sub = headerSubtitles[0].node;
+      const content = childSource(sub);
+      if (collect(sub, n => n.type === 'JSXElement').length !== 1) fail('unexpected rich subtitle');
+      description = ' description={' + guarded('<>' + content + '</>', sub, branch).replace(/^\{([\s\S]*)\}$/, '$1') + '}';
+    }
+    // If the old title region contains another non-decoration text node
+    // outside the heading/close/subtitle, do not discard it silently.
+    if (titleContainer) {
+      const titleElement = titlePath[titlePath.length - 1];
+      const unaccounted = collect(titleContainer, (n, parents) => (
+        (n.type === 'JSXText' && /\S/.test(n.value)) ||
+        (n.type === 'JSXExpressionContainer' && !parents.some(p => p.type === 'JSXAttribute') && n.expression.type !== 'JSXEmptyExpression' && !collect(n.expression, x => x.type === 'JSXElement' || x.type === 'JSXFragment').length)
+      ) && !parents.some(p => p === titleElement || p === closeControl || headerSubtitles.some(x => x.node === p)));
+      if (unaccounted.length) fail('unrecognized textual content in original DialogTitle');
+    }
+
+    const summary = checkOne(collect(branch, n => name(n) === (isDesktop ? 'Container' : 'ContainerMobile')), 'expected one original status/submit composition').node;
+    const submitControl = checkOne(collect(summary, n => n.type === 'JSXElement' && !!expression(attr(n, 'onClick')) && /\bsubmitButton\b/.test(expression(attr(n, 'onClick')))), 'expected one original submit action').node;
+    const handlerAttrs = submitControl.openingElement.attributes.filter(a => a.type === 'JSXAttribute' && /^(onClick|type|disabled|id|aria-label|aria-controls|aria-expanded|data-.+)$/.test(a.name.name));
+    if (submitControl.openingElement.attributes.some(a => a.type === 'JSXSpreadAttribute')) fail('submit button includes unknown spread props');
+    if (submitControl.openingElement.attributes.some(a => a.type === 'JSXAttribute' && /^on/.test(a.name.name) && a.name.name !== 'onClick')) fail('submit button has additional handlers');
+    // Preserve the original tracking hook, if attached to the visual wrapper.
+    if (!handlerAttrs.some(a => a.name.name === 'data-mnr-bo')) {
+      const hook = checkOne(collect(summary, n => n.type === 'JSXElement' && attr(n, 'data-mnr-bo') && span(attr(n,'data-mnr-bo')).includes('btn-create-excel')), 'submit tracking hook missing or ambiguous').node;
+      handlerAttrs.push(attr(hook,'data-mnr-bo'));
+    }
+    const submitButton = '<PocReportButton ' + handlerAttrs.map(span).join(' ') + '>' + childSource(submitControl) + '</PocReportButton>';
+    const footer = guarded(submitButton, submitControl, branch);
+    // Discard only the legacy decoration wrappers and visual props. Keep
+    // all meaningful source text, expressions and conditions in the summary,
+    // including the original desktop-vs-mobile empty-state discrepancy.
+    const summaryEdits = [];
+    walk(summary, (node, parents) => {
+      if (parents.some(p => p === submitControl || summaryEdits.some(e => e.removeNode === p))) return;
+      if (node === submitControl) {
+        const p = parents[parents.length-1];
+        summaryEdits.push({start:node.start,end:node.end,text: p.type === 'JSXElement' || p.type === 'JSXFragment' ? '{null}' : 'null', removeNode:node});
+        return;
+      }
+      if (node.type !== 'JSXElement') return;
+      const tag = name(node);
+      const classValue = attrText(attr(node,'className')) || '';
+      if (['oval','oval-mobile','inside-oval','inside-oval-mobile'].includes(classValue) && !collect(node, (n, parents) => n.type === 'JSXText' && /\S/.test(n.value) || n.type === 'JSXExpressionContainer' && !parents.some(p=>p.type === 'JSXAttribute')).length) {
+        summaryEdits.push({start: node.start, end: node.end, text: parents[parents.length - 1] && ['JSXElement','JSXFragment'].includes(parents[parents.length - 1].type) ? '{null}' : 'null', removeNode:node});
+        return;
+      }
+      if (tag === 'img' && (/bell/i.test(span(node)) || /img-bell/.test(classValue))) {
+        summaryEdits.push({start:node.start,end:node.end,text: parents[parents.length-1] && ['JSXElement','JSXFragment'].includes(parents[parents.length-1].type) ? '{null}' : 'null',removeNode:node});
+        return;
+      }
+      if (!['Grid','Container','ContainerMobile','div','span','p','h1','h2','h3','PocReportTypography','Typography'].includes(tag)) return;
+      if (node.openingElement.attributes.some(a=>a.type==='JSXSpreadAttribute')) fail('unexpected spread prop in summary');
+      const heading = ['h1','h2','h3'].includes(tag) || ['h1','h2'].includes(classValue);
+      const newTag = heading ? 'PocReportTypography' : tag === 'Typography' || tag === 'PocReportTypography' ? tag : tag === 'span' ? 'span' : 'div';
+      const attributes = node.openingElement.attributes.filter(a => a.type === 'JSXAttribute' && /^(data-.+|aria-.+|id|role|on.+)$/.test(a.name.name));
+      // Only retain semantic CSS hooks in the new, scoped layout.
+      if (classValue && /\berror-text\b/.test(classValue)) attributes.push(attr(node,'className'));
+      if (attr(node,'data-mnr-bo') && span(attr(node,'data-mnr-bo')).includes('btn-create-excel')) {
+        const i = attributes.findIndex(a=>a.name.name==='data-mnr-bo'); if (i!==-1) attributes.splice(i,1);
+      }
+      const opening = '<'+newTag+(heading ? ' as="p" variant="' + (tag === 'h1' || classValue === 'h1' ? 'subheading' : 'body')+'"' : '')+(attributes.length?' '+attributes.map(span).join(' '):'')+(node.openingElement.selfClosing ? ' />' : '>');
+      summaryEdits.push({start:node.openingElement.start,end:node.openingElement.end,text:opening});
+      if (node.closingElement) summaryEdits.push({start:node.closingElement.start,end:node.closingElement.end,text:'</'+newTag+'>'});
+    });
+    const summaryMarkup = edit(span(summary), summaryEdits, summary.start);
+    const alert = '<PocReportAlert severity={totalBadReports ? "error" : ' + (isDesktop ? 'data.length ? "success" : "info"' : '"success"') + '}>' + cleanSummary(summaryMarkup, parser) + '</PocReportAlert>';
+    const summaryElement = guarded(alert, summary, branch);
+    const rowEntry = checkOne(collect(branch, n => name(n) === 'ReportsAndApprovalsListItem'), 'expected original row map');
+    const row = rowEntry.node;
+    const updateRecord = expression(attr(row,'updateRecord'));
+    const deleteRecord = expression(attr(row,'deleteRecord'));
+    const rowMap = rowEntry.parents.find(n=>n.type==='CallExpression' && n.callee.type==='MemberExpression' && n.callee.object.name==='data' && n.callee.property.name==='map');
+    if (!rowMap || !updateRecord || !deleteRecord || !/^[A-Za-z_$][\w$]*$/.test(updateRecord) || !/^[A-Za-z_$][\w$]*$/.test(deleteRecord)) fail('unexpected row callbacks or map');
+    const itemName = rowMap.arguments[0]?.params?.[0]?.name;
+    if (!itemName || expression(attr(row,'data'))!==itemName || expression(attr(row,'key')).replace(/\s/g,'')!==itemName+'.index') fail('unexpected row identity');
+    const rowAttributes = row.openingElement.attributes.map(a=>a.name?.name).sort().join(',');
+    if (rowAttributes !== 'data,deleteRecord,key,updateRecord') fail('unexpected original row attributes');
+    const pager = checkOne(collect(branch, n => name(n)==='MultipleEmployeeCompensationEditModalPager'), 'expected old pager').node;
+    const pagerProps=['totalReports','totalShowRecordsOnPage','goToPage','currentPage','originalData','data'];
+    for (const key of pagerProps) if (expression(attr(pager,key))?.trim()!==key) fail('unexpected pager prop: '+key);
+    if (expression(attr(pager,'isDesktop'))?.replace(/\s/g,'')!=='props.isDesktop') fail('unexpected pager desktop flag');
+    if (pager.openingElement.attributes.length!==7) fail('unexpected extra pager prop');
+    if(updateRecord!=='handleUpdate'||deleteRecord!=='handleDelete')fail('Unexpected update/delete callback. Verify the original record actions.');
+    const listing = isDesktop ? tableMarkup : mobileMarkup;
+    // Verify no hidden consumer callbacks have been left behind. The exact
+    // JSX of the row/pager and all summary expressions is preserved.
+    const handled = collect(branch, (n, parents) => n.type === 'JSXAttribute' && /^on[A-Z]/.test(n.name.name || '') && !parents.some(p => p === closeControl || p === summary || ['ReportsAndApprovalsListItem','MultipleEmployeeCompensationEditModalPager'].includes(name(p))));
+    if (handled.length) fail('unrecognized callback in replaced Dialog markup: '+handled.map(r=>span(r.node)).join(', '));
+
+    const markup = '<PocReportDialog size="large" dir="rtl" open={' + opened + '} onOpenChange={open => { if (!open) ' + (/^\s*\(\s*\)\s*=>\s*handleClose\(\s*\)\s*$/.test(closeHandler)||closeHandler.trim()==='handleClose'?'handleClose()':'('+closeHandler+')()') + '; }} closeOnEscape={true} closeOnBackdropClick={false} title={' + span(titleNode.expression) + '} ' + closeLabelText + description +
+      ' footer={' + (footer.startsWith('{') ? '<>' + footer + '</>' : footer) + '}><PocReportContent>' + summaryElement + listing + '</PocReportContent></PocReportDialog>';
+    const logical=parents.at(-1),container=parents.at(-2);
+    if(logical?.type==='LogicalExpression'&&logical.operator==='&&'&&logical.right===branch&&container?.type==='JSXExpressionContainer'){
+      const indent=container.loc.start.column;
+      return {start:container.start,end:container.end,text:'{'+span(logical.left)+' && (\n'+' '.repeat(indent+4)+formatUi(markup,parser,indent+4)+'\n'+' '.repeat(indent)+')}'};
+    }
+    const indent=source.slice(source.lastIndexOf('\n',branch.start-1)+1,branch.start).match(/^\s*/)[0].length;
+    return {start:branch.start,end:branch.end,text:formatUi(markup,parser,indent)};
+
+  });
+  if (desktopCount !== 1) fail('cannot distinguish original desktop and mobile layouts');
+
+  let output = edit(source, edits);
+  // Keep all original functions, hooks and Redux state mapping. Remove only
+  // now-unused visual declarations/imports, which are not consumer logic.
+  const contentStyles = `
+const PocReportContent = styled.div\`
+  display: grid;
+  gap: \${PocSpace4};
+  min-width: 0;
+  color: \${PocColorTextPrimary};
+  .record-actions {
+    display: flex;
+    gap: \${PocSpace2};
+    align-items: center;
+  }
+  .error, .error-text { color: \${PocColorTextDanger}; }
+  .color-green { color: \${ColorParams.green}; }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+  }
+\`;
+
+`;
+  // Ensure this exact local helper/import namespace is not already in use.
+  if (/\bPocReport(?:Content|Dialog|Alert|Button|Typography|Table)\w*\b/.test(source)) fail('already migrated or local helper name collision');
+  output = 'import { Dialog as PocReportDialog, Alert as PocReportAlert, Button as PocReportButton, Typography as PocReportTypography } from "@menora-ui/components-legacy";\n' +
+    'import { Space2 as PocSpace2, Space4 as PocSpace4, ColorTextPrimary as PocColorTextPrimary, ColorActionDanger as PocColorTextDanger } from "@menora-ui/tokens";\n' + output + '\n' + contentStyles;
+
+  // Clean legacy markup-only style declarations. Determine usages from the
+  // parsed source; never rewrite arbitrary business statements.
+  const visualNames = ['classes','useStyles','GlobalStyle','FormRow','CloseBtn','GridTitleStyle','Container','ContainerMobile','ListStyle'];
+  for (let pass=0; pass<visualNames.length; pass++) {
+    const current = parse(output); const deletions = [];
+    walk(current, n => {
+      if (n.type !== 'VariableDeclaration' || n.declarations.length !== 1) return;
+      const d = n.declarations[0], local = d.id.name;
+      const styleOnly=d.init?.type==='TaggedTemplateExpression'&&/\b(styled|createGlobalStyle|css)\b/.test(output.slice(d.init.tag.start,d.init.tag.end));
+      if (!visualNames.includes(local)&&!styleOnly) return;
+      const refs = collect(current, (x, parents) => x !== d.id && (x.type === 'Identifier' || x.type==='JSXIdentifier') && x.name === local && !parents.includes(n));
+      if (refs.length===0) deletions.push({start:n.start,end:n.end,text:''});
+    });
+    if (!deletions.length) break;
+    output = edit(output,deletions);
+  }
+  // Remove unused legacy visual imports and merge exact imports from the same
+  // module. Keep every other original import unchanged.
+  const current = parse(output);
+  const groups = new Map();
+  const imports = current.program.body.filter(n=>n.type==='ImportDeclaration');
+  for (const n of imports) {
+    const path = n.source.value;
+    if (!n.specifiers.some(s=>['MultipleEmployeeCompensationEditModalPager','ReportsAndApprovalsListItem'].includes(s.local.name)) && !['@material-ui/core','@material-ui/core/styles','@material-ui/core/DialogTitle','@material-ui/icons/Close','@menora-ui/components-legacy','@menora-ui/tokens','styled-components','../../styles/colorParams','../pager/MultipleEmployeeCompensationEditModalPager','../reportsAndApprovals/ReportsAndApprovalsListItem'].includes(path)) continue;
+    const values = n.specifiers.filter(s=>collect(current,(x,parents)=> (x.type==='Identifier'||x.type==='JSXIdentifier') && x.name===s.local.name && !parents.some(p=>p.type==='ImportDeclaration')).length>0);
+    const group = groups.get(path) || {nodes:[],specifiers:[]};
+    group.nodes.push(n);
+    group.specifiers.push(...values);
+    groups.set(path,group);
+  }
+  const importEdits = [];
+  for (const [path, group] of groups) {
+    const rendered = group.specifiers;
+    const defaults = rendered.filter(s=>s.type==='ImportDefaultSpecifier');
+    const named = rendered.filter(s=>s.type==='ImportSpecifier');
+    const namespace = rendered.filter(s=>s.type==='ImportNamespaceSpecifier');
+    if (defaults.length>1 || namespace.length>1 || (namespace.length && named.length)) fail('cannot safely merge imports for '+path);
+    const parts = [];
+    if (defaults.length) parts.push(defaults[0].local.name);
+    if (namespace.length) parts.push('* as '+namespace[0].local.name);
+    if (named.length) parts.push('{ '+named.map(s=>output.slice(s.start,s.end)).join(', ')+' }');
+    group.nodes.forEach((n,i)=>importEdits.push({start:n.start,end:n.end,text: i===0 && parts.length ? 'import '+parts.join(', ')+' from '+JSON.stringify(path)+';' : ''}));
+  }
+  output = edit(output,importEdits);
+  parse(output);
+  // Verify that each non-visual statement before the main return survived
+  // verbatim and original Redux export is unmodified.
+  const resultAst = parse(output);
+  const rebuilt = checkOne(resultAst.program.body.flatMap(n=>n.type==='VariableDeclaration'?n.declarations:[]).filter(d=>d.id.name===component.id.name),'migrated component declaration');
+  for (const n of statements.filter(n=>n!==returnNode)) {
+    if (n.type==='VariableDeclaration' && n.declarations.length === 1 && ['classes','GlobalStyle'].includes(n.declarations[0].id.name)) continue;
+    if (!rebuilt.init.body.body.some(x=>output.slice(x.start,x.end)===span(n))) fail('business statement not preserved exactly');
+  }
+  if (!output.includes(span(exports[0]))) fail('Redux export not preserved');
+  return output.replace(/\r?\n/g,source.includes('\r\n')?'\r\n':'\n');
+}
+const replacementNames={
+  PocReportDialog:'Dialog',PocRowDialog:'Dialog',PocReportAlert:'Alert',
+  PocReportButton:'Button',PocRowButton:'Button',PocReportTypography:'Typography',
+  PocRowIconButton:'IconButton',PocRowInput:'Input',PocReportContent:'ReportContent',
+  PocSpace2:'Space2',PocSpace4:'Space4',PocColorTextPrimary:'ColorTextPrimary',
+  PocColorTextDanger:'ColorActionDanger'
+};
+
+function mergeConsumerFiles(modal, row, parser, newline){
+  const tree=astHelpers(modal,parser);
+  const modalImports=tree.ast.program.body.filter(n=>n.type==='ImportDeclaration');
+  const extraImports=[
+    'import { DataTable, Pagination, Dialog as PocRowDialog, Button as PocRowButton, IconButton as PocRowIconButton, Input as PocRowInput } from "@menora-ui/components-legacy";',
+    ...row.imports
+  ];
+  let body=tree.edit(modalImports.map(n=>{
+    let start=n.start,end=n.end;
+    if(modal[end]==='\r'&&modal[end+1]==='\n')end+=2;
+    else if(modal[end]==='\n')end++;
+    return {start,end,text:''};
+  }));
+  // Add the surviving mobile style and any other original row helpers before the export.
+  const exportTree=astHelpers(body,parser);
+  const exported=exportTree.one(exportTree.ast.program.body.filter(n=>n.type==='ExportDefaultDeclaration'),'modal export');
+  body=exportTree.edit([{start:exported.start,end:exported.start,text:row.extras.join('\n\n')+'\n\n'}]);
+  const bodyTree=astHelpers(body,parser);
+  const references=new Set(bodyTree.visit(bodyTree.ast,n=>n.type==='Identifier'||n.type==='JSXIdentifier').map(n=>n.name));
+  const sourceImports=[...modalImports.map(n=>({n,source:modal,isRow:false})),...extraImports.flatMap((source,i)=>parser.parse(source,{sourceType:'module',plugins:['jsx']}).program.body.map(n=>({n,source,isRow:i!==0})))];
+  const modules=new Map(),locals=new Map();
+  for(const {n,source,isRow} of sourceImports){
+    if(n.type!=='ImportDeclaration')throw Error('Unknown row import');
+    let from=n.source.value;
+    if(isRow&&from.startsWith('.')){
+      from=path.posix.relative(path.posix.dirname(targets[0][0]),path.posix.normalize(path.posix.join(path.posix.dirname(targets[1][0]),from)));
+      if(!from.startsWith('.'))from='./'+from;
+    }
+    if(!modules.has(from))modules.set(from,{specs:new Map(),sideEffect:false,quote:source.slice(n.source.start,n.source.start+1),firstRaw:source.slice(n.start,n.end),originalSpecs:isRow?null:n.specifiers.map(spec=>({local:spec.local.name,imported:spec.type==='ImportSpecifier'?(spec.imported.name||spec.imported.value):spec.type==='ImportDefaultSpecifier'?'default':'*',type:spec.type})),originalSource:isRow?null:n.source.value});
+    const mod=modules.get(from);
+    if(!n.specifiers.length){mod.sideEffect=true;continue;}
+    for(const spec of n.specifiers){
+      if(!references.has(spec.local.name))continue;
+      const local=replacementNames[spec.local.name]||spec.local.name;
+      const imported=spec.type==='ImportSpecifier'?(spec.imported.name||spec.imported.value):spec.type==='ImportDefaultSpecifier'?'default':'*';
+      const identity=from+'::'+imported;
+      if(locals.has(local)&&locals.get(local)!==identity)throw Error('Import name collision after removing legacy UI bindings: '+local);
+      locals.set(local,identity);
+      if(!mod.specs.has(local))mod.specs.set(local,{local,imported,type:spec.type});
+    }
+  }
+  const imports=[];
+  for(const [from,mod] of modules){
+    const specs=[...mod.specs.values()];
+    if((specs.length||mod.sideEffect)&&mod.originalSource===from&&JSON.stringify(mod.originalSpecs)===JSON.stringify(specs)){
+      imports.push(mod.firstRaw);
+      continue;
+    }
+    const quote=mod.quote==="'"?"'":'"';
+    const sourceName=quote+from+quote;
+    if(!specs.length){if(mod.sideEffect)imports.push('import '+sourceName+';');continue;}
+    const def=specs.filter(s=>s.type==='ImportDefaultSpecifier'),ns=specs.filter(s=>s.type==='ImportNamespaceSpecifier');
+    const named=specs.filter(s=>s.type==='ImportSpecifier').map(s=>s.local===s.imported?s.local:s.imported+' as '+s.local);
+    if(def.length>1||ns.length>1||(ns.length&&named.length))throw Error('Ambiguous combined import');
+    const parts=[...def.map(s=>s.local),...ns.map(s=>'* as '+s.local)];
+    if(named.length)parts.push(named.join(', ').length>90?' {\n    '+named.join(',\n    ')+'\n}':'{ '+named.join(', ')+' }');
+    const statement='import '+parts.join(', ').trim()+' from '+sourceName+';';
+    imports.push(statement);
+  }
+  const nameEdits=bodyTree.visit(bodyTree.ast,n=>['Identifier','JSXIdentifier'].includes(n.type)&&Object.hasOwn(replacementNames,n.name)).map(n=>bodyTree.replace(n,replacementNames[n.name]));
+  body=bodyTree.edit(nameEdits);
+  let output=imports.join('\n')+'\n'+body;
+  // Remove only whole unused styled/visual declarations left from the old UI; keep
+  // all business declarations. Strip known obsolete confirmation styles in mobile.
+  const current=astHelpers(output,parser);
+  const cssEdits=[];
+  for(const node of current.visit(current.ast,n=>n.type==='VariableDeclarator'&&n.id.name==='MobileStyle'&&n.init?.type==='TaggedTemplateExpression')){
+    const rawStyle=current.raw(node.init);
+    let text=rawStyle;
+    // Only delete standalone class selectors known to have been replaced by Dialog.
+    const re=/^([ \t]*)\.(delete|delete-title|delete-action-buttons)\s*\{/m;
+    while(true){
+      const match=re.exec(text);if(!match)break;
+      let depth=1,end=match.index+match[0].length;
+      while(end<text.length&&depth){
+        if(text[end]==='{')depth++;
+        if(text[end]==='}')depth--;
+        end++;
+      }
+      if(depth)throw Error('Unbalanced legacy mobile style');
+      if(text[end]==='\r')end++;if(text[end]==='\n')end++;
+      text=text.slice(0,match.index)+text.slice(end);
+    }
+    if(text!==rawStyle)cssEdits.push(current.replace(node.init,text));
+  }
+  output=current.edit(cssEdits);
+  output=output.replace(/\r?\n/g,newline);
+  // Avoid filler blank lines from removed declarations in new import block only.
+  const check=astHelpers(output,parser);
+  if(check.visit(check.ast,n=>['Identifier','JSXIdentifier'].includes(n.type)&&/^(Poc|ReportsAndApprovalsListItem$|MultipleEmployeeCompensationEditModalPager$)/.test(n.name)).length)throw Error('Temporary or obsolete component binding remains');
+  return output;
+}
+function referenceScan(root, relative, symbol, skipPaths) {
+  const references=[];
+  const visit = dir => {
+    for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+      if(['node_modules','.git','.next','dist','build','coverage','static','public'].includes(entry.name))continue;
+      const absolute=path.join(dir,entry.name);
+      if(entry.isDirectory())visit(absolute);
+      else if(entry.isFile()&&/\.(?:js|jsx|ts|tsx|mjs|cjs)$/.test(entry.name)){
+        const rel=path.relative(root,absolute).split(path.sep).join('/');
+        if(rel===relative||skipPaths.includes(rel))continue;
+        if(fs.readFileSync(absolute,'utf8').includes(symbol))references.push(rel);
+      }
+    }
+  };
+  visit(path.join(root,'fe'));
+  return references;
+}
+function metrics(parser,code){
+  let jsx=0,styles=0;
+  visitAst(parseCode(parser,code),node=>{
+    if(node.type==='JSXElement')jsx++;
+    if(node.type==='TaggedTemplateExpression'&&/\b(styled|createGlobalStyle|css)\b/.test(code.slice(node.tag.start,node.tag.end)))styles++;
+  });
+  return {lines:code?code.split(/\r?\n/).length-(code.endsWith('\n')?1:0):0,jsx,styles};
+}
+function callFingerprint(parser,code,allowed){
+  const calls=[];
+  function canonical(n){
+    if(!n||typeof n!=='object')return n;
+    if(Array.isArray(n))return n.map(canonical);
+    return Object.fromEntries(Object.entries(n).filter(([key])=>!['loc','start','end','extra','comments','leadingComments','innerComments','trailingComments','tokens'].includes(key)).map(([k,v])=>[k,canonical(v)]));
+  }
+  visitAst(parseCode(parser,code),n=>{
+    if(n.type==='CallExpression'&&allowed.includes(n.callee.name))calls.push(JSON.stringify(canonical(n)));
+  });
+  return calls;
+}
+function verifyBusiness(parser,modal,row,output){
+  // The unchanged modal business statements were already verified byte-for-byte
+  // before the paging-only edits. Verify network and Redux calls again.
+  const business=['dispatch','fetch','getUrlParams','submitReportsToServer'];
+  const before=[...callFingerprint(parser,modal,business),...callFingerprint(parser,row,business)].sort();
+  const after=callFingerprint(parser,output,business).sort();
+  if(JSON.stringify(before)!==JSON.stringify(after))throw Error('Server/Redux call verification failed');
+  const analytics=['writeToBam','addStatusToReportsAndApprovalsItem'];
+  // Confirmation markup can be shared between desktop and mobile; preserve all distinct calls.
+  const unique=items=>[...new Set(items)].sort();
+  if(JSON.stringify(unique([...callFingerprint(parser,modal,analytics),...callFingerprint(parser,row,analytics)]))!==JSON.stringify(unique(callFingerprint(parser,output,analytics))))throw Error('Analytics or validation call verification failed');
+  const h=astHelpers(output,parser);
+  const table=h.one(h.visit(h.ast,n=>h.jsx(n)==='DataTable'),'one DataTable');
+  if(h.raw(h.expr(table,'rows'))!=='originalData'||h.attr(table,'totalCount')||h.prop(table,'mode')==='server')throw Error('The DataTable must use the original full records in client mode');
+  if(h.visit(h.ast,n=>n.type==='VariableDeclarator'&&n.id.type==='ArrayPattern'&&n.id.elements.some(x=>x?.name==='setData')).length)throw Error('The old page state was not removed');
+  const old=astHelpers(row,parser);
+  const countPickers=tree=>tree.visit(tree.ast,n=>tree.jsx(n)==='KeyboardDatePicker').map(n=>{
+    return n.openingElement.attributes.map(a=>tree.raw(a).replace(/\s+/g,' ').trim()).join('|');
+  }).sort();
+  if(JSON.stringify(countPickers(old))!==JSON.stringify(countPickers(h)))throw Error('Original date picker props changed');
+  // All original business entry points remain as originally named.
+  for(const name of ['sortData','handleClose','handleUpdate','submitReportsToServer','submitButton','handleDelete']){
+    const original=astHelpers(modal,parser);
+    const match=t=>t.visit(t.ast,n=>(n.type==='VariableDeclarator'&&n.id.name===name)||(n.type==='FunctionDeclaration'&&n.id.name===name));
+    if(match(original).length!==1||match(h).length!==1)throw Error('Missing or duplicate original business callback '+name);
+    if(['sortData','handleClose','handleUpdate','submitReportsToServer'].includes(name)){
+      const a=original.raw(match(original)[0]).replace(/\r\n/g,'\n');
+      const b=h.raw(match(h)[0]).replace(/\r\n/g,'\n');
+      if(a!==b)throw Error('Unchanged business callback differs: '+name);
+    }
+  }
+}
+const readme=`# Menora UI — Client DataTable migration
+
+This POC uses the full existing sorted list directly in DataTable (client mode).
+No normalizer, no new API, no separate row component, no custom pager.
+
+## Changes
+- One generated modal file, with the original business callbacks/Redux mapping.
+- DataTable owns desktop pagination. The old mobile card UI remains, using shared Pagination and a derived slice.
+- Single map of edited fields keyed by record.index. Validation calls the existing validator; status is derived, not stored.
+- One deletion Dialog (same original confirmation actions and analytics). The previous DOM focus timer and inline confirmation layout are removed.
+- 5 desktop / 3 mobile. Page clamping and range text now use the actual full list/library behavior. The old manual scroll reset is not carried over.
+- Only moved/generated JSX is formatted. Existing business functions retain their original source. No global Prettier.
+- Old row save handler is named saveRecord in its new scope, to avoid colliding with the original modal handleUpdate.
+- A record must still be saved before the Redux update; there is no auto-save.
+- Page changes discard off-page drafts as the original unmounted row components did. Validating while rendering rather than in per-row effects removes a transient status update; verify in QA.
+- DatePicker and its props remain unchanged. Review ID input and pagination tracking hooks, Dialog internal close/focus and header labels.
+
+## Apply
+The original files were not modified. Review the generated file and comparison.txt.
+Copy the generated fe/ file to the corresponding consumer path.
+The two old files may be removed only if the reference check confirms no additional consumers.
+No packages were installed and no server was contacted.
+
+## QA
+Verify both screen widths, all-valid/invalid/empty records, leading-zero IDs and date limits,
+edit/save (including multiple rows), changing page with unsaved edits,
+delete/cancel/confirm, deleting the last record on a page, all records deleted,
+Redux, request payloads and analytics. Verify nested confirmation focus and
+test selectors. Run existing build/test commands. This generator cannot verify the
+consumer runtime or visual parity from screenshots alone.
+`;
+function main(){
+  if(process.argv.length>2)throw Error('No arguments needed. Run node poc.mjs.');
+  const root=locateRoot(here),parser=loadParser(root);
+  const inputs=targets.map(([relative])=>fs.readFileSync(path.join(root,relative),'utf8'));
+  inputs.forEach(code=>parseCode(parser,code));
+  const rowOther=referenceScan(root,targets[1][0],'ReportsAndApprovalsListItem',[targets[0][0]]);
+  const pagerOther=referenceScan(root,targets[2][0],'MultipleEmployeeCompensationEditModalPager',[targets[0][0]]);
+  const row=extractRow(inputs[1],parser);
+  console.log('Validated original row structure');
+  let modal=transformModal(inputs[0],parser);
+  modal=combineResponsiveDialogs(modal,parser);
+  modal=migratePaging(modal,parser,row);
+  modal=mergeConsumerFiles(modal,row,parser,inputs[0].includes('\r\n')?'\r\n':'\n');
+  verifyBusiness(parser,inputs[0],inputs[1],modal);
+  console.log('Validated client-mode DataTable and original business calls');
+  const before=inputs.map(code=>metrics(parser,code));
+  const after=[metrics(parser,modal),rowOther.length?before[1]:{lines:0,jsx:0,styles:0},pagerOther.length?before[2]:{lines:0,jsx:0,styles:0}];
+  const totals=(items,key)=>items.reduce((a,b)=>a+b[key],0);
+  const report=['Menora UI — measured from the actual consumer files','','File | before lines | after lines | difference'];
+  for(let i=0;i<targets.length;i++)report.push(path.basename(targets[i][0])+' | '+before[i].lines+' | '+after[i].lines+' | '+(before[i].lines-after[i].lines));
+  report.push('',...['lines','jsx','styles'].map(key=>key+': '+totals(before,key)+' -> '+totals(after,key)+' (reduction '+(totals(before,key)-totals(after,key))+')'));
+  report.push('',rowOther.length?'Row file: KEEP; other source references: '+rowOther.length:'Row file: proposed deletion; no additional source references found in fe.');
+  report.push(pagerOther.length?'Pager file: KEEP; other source references: '+pagerOther.length:'Pager file: proposed deletion; no additional source references found in fe.');
+  report.push('Counts reflect physical lines, static JSX elements and tagged style definitions. Unchanged business code has not been reformatted.');
+  const dir=newOutputDir();
+  const file=path.join(dir,targets[0][0]);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,modal,{encoding:'utf8',flag:'wx'});
+  fs.writeFileSync(path.join(dir,'README.md'),readme,{encoding:'utf8',flag:'wx'});
+  fs.writeFileSync(path.join(dir,'comparison.txt'),report.join('\n')+'\n',{encoding:'utf8',flag:'wx'});
+  console.log('\n'+report.join('\n'));
+  console.log('\nGenerated one POC source file plus comparison.txt and README.md in:\n'+dir);
+  console.log('Original files were not changed.');
+}
+try{main();}catch(error){console.error(error.message);process.exitCode=1;}
