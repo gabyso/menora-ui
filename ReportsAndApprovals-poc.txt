@@ -1,0 +1,621 @@
+import React, { useEffect, useState } from 'react';
+import GeneralMessageModal from '../modal/GeneralMessageModal';
+import ReportsAndApprovalsAction from './reportsAndApprovalsAction/ReportsAndApprovalsAction';
+import get from 'lodash/get';
+import { getEmployeeData, writeToBam } from '../../common/functions';
+import { connect, useDispatch } from 'react-redux';
+import {
+  setCurrentTab,
+  setSelectedReport,
+  setSelectedRole,
+  setFilterStrip,
+  setReportDataStripToggle,
+  setSelectedBusinessLine,
+  setMidurData,
+  setRefundsReportSearch,
+  setCommisionedReports,
+} from '../../redux/actions';
+import { BAM_CONFIG } from '../../../globals';
+import styled from 'styled-components';
+import {
+  Accordion,
+  Button,
+  Divider,
+  Illustration,
+  RadioGroup,
+  Tab,
+  Typography,
+} from '@menora-ui/components';
+import { Space2, Space3, Space4, Space6 } from '@menora-ui/tokens';
+
+const ReportsAndApprovals = (props) => {
+  const [selectedRadioButton, setSelectedRadioButton] = useState(getFirstAvailableRadio());
+  const [selectRoleView, setSelectRoleView] = useState(false);
+  const [savedMidurData, setSavedMidurData] = useState({
+    isPension: null,
+    isSocialBenefit: null,
+    isLife: null,
+  });
+  const [isDesktop, setIsDesktop] = useState(props.isDesktop);
+  const [openFilter, setOpenFilter] = useState(props.openedFilter);
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    setIsDesktop(props.isDesktop);
+  }, [props.isDesktop]);
+
+  useEffect(() => {
+    (async () => {
+      let isPension = selectedRadioButton == 'pension' ? true : false;
+      let isSocialBenefit = selectedRadioButton == 'gemel-and-hishtalmut' ? true : false;
+      let isLife = selectedRadioButton == 'life' ? true : false;
+
+      let businessLines = {
+        isPension: isPension,
+        isSocialBenefit: isSocialBenefit,
+        isLife: isLife,
+      };
+
+      //Optimization
+      let businessLine = returnKeyOfFirstTrueFromObject(businessLines);
+      let midurFetch = get(savedMidurData, businessLine, null);
+
+      if (!midurFetch) {
+        try {
+          midurFetch = await getEmployeeData(businessLines);
+          midurFetch = midurFetch.userRoles;
+        } catch (e) {
+          //do nothing
+        }
+      }
+      setSavedMidurData({ ...savedMidurData, [businessLine]: midurFetch });
+      dispatch(setMidurData({ ...savedMidurData, [businessLine]: midurFetch }));
+    })();
+  }, [selectedRadioButton]);
+
+  useEffect(() => {
+    setOpenFilter(props.openedFilter);
+  }, [props.openedFilter]);
+
+  const getSelectedLine = () => {
+    let isPension = selectedRadioButton == 'pension' ? true : false;
+    let isSocialBenefit = selectedRadioButton == 'gemel-and-hishtalmut' ? true : false;
+    let isLife = selectedRadioButton == 'life' ? true : false;
+
+    let businessLines = {
+      isPension: isPension,
+      isSocialBenefit: isSocialBenefit,
+      isLife: isLife,
+    };
+
+    //Optimization
+    let businessLine = returnKeyOfFirstTrueFromObject(businessLines);
+
+    return businessLine;
+  };
+
+  const checkIfItemWillOpenLink = () => {
+    let businessLine = getSelectedLine();
+    if (
+      get(savedMidurData, `${businessLine}.operator`, false) &&
+      get(savedMidurData, `${businessLine}.employer`, false)
+    ) {
+      return false;
+    } else if (
+      get(savedMidurData, `${businessLine}.operator`, false) &&
+      !get(savedMidurData, `${businessLine}.employer`, false)
+    ) {
+      return true;
+    } else if (
+      !get(savedMidurData, `${businessLine}.operator`, false) &&
+      get(savedMidurData, `${businessLine}.employer`, false)
+    ) {
+      return true;
+    }
+  };
+
+  const inputChange = (selectedRadio) => {
+    writeToBam({
+      eventName: BAM_CONFIG.EVENT_NAME_CLICK_ON_PRODUCT,
+      screenName: BAM_CONFIG.SCREEN_NAME_REPORTS_AND_APPROVALS_LOBBY,
+      linkName: BAM_CONFIG.SELECT_PRODUCTS_MAPPING[selectedRadio],
+    });
+    if (selectedRadio !== selectedRadioButton) {
+      switch (selectedRadio) {
+        case 'pension':
+          setSelectedRadioButton(selectedRadio);
+          break;
+        case 'gemel-and-hishtalmut':
+          setSelectedRadioButton(selectedRadio);
+          break;
+        case 'life':
+          setSelectedRadioButton(selectedRadio);
+          break;
+        default:
+          break;
+      }
+      dispatch(setSelectedReport(null));
+      dispatch(setSelectedRole('employer'));
+      dispatch(setCurrentTab(-1));
+      dispatch(setSelectedBusinessLine(selectedRadio));
+      dispatch(setCommisionedReports());
+      dispatch(
+        setRefundsReportSearch({
+          selectedEmployer: null,
+          startDateValue: null,
+          endDateValue: null,
+          fromAmount: null,
+          toAmount: null,
+          apiSearchResult: [],
+        }),
+      );
+    }
+  };
+
+  const returnKeyOfFirstTrueFromObject = (object) => {
+    for (const key in object) {
+      if (object.hasOwnProperty(key)) {
+        const element = object[key];
+        if (element) {
+          return key;
+        }
+      }
+    }
+  };
+
+  const onReportSelected = async (event, report, index) => {
+    if (!props.isDesktop && props.selectedReport && props.selectedReport.index == index) {
+      dispatch(setSelectedReport(null));
+      return;
+    }
+
+    let businessLine = getSelectedLine();
+
+    if (!report.redirectURL) {
+      dispatch(setSelectedReport({ ...report, index }));
+      setSelectRoleView(false);
+      dispatch(setSelectedRole('employer'));
+      writeToBam({
+        eventName: BAM_CONFIG.EVENT_NAME_CLICK_ON_REPORT,
+        screenName: BAM_CONFIG.SCREEN_NAME_REPORTS_AND_APPROVALS_LOBBY,
+        reportName: report.name,
+        linkName: BAM_CONFIG.SELECT_PRODUCTS_MAPPING[selectedRadioButton],
+        businessLine: props.selectedBusinessLine,
+      });
+
+      if (
+        get(savedMidurData, `${businessLine}.operator`, false) &&
+        get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        dispatch(setMidurData({ role: 'employer' }));
+      } else if (
+        get(savedMidurData, `${businessLine}.operator`, false) &&
+        !get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        dispatch(setMidurData({ role: 'operator' }));
+      } else if (
+        !get(savedMidurData, `${businessLine}.operator`, false) &&
+        get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        dispatch(setMidurData({ role: 'employer' }));
+      }
+    } else {
+      let role = null;
+
+      if (
+        get(savedMidurData, `${businessLine}.operator`, false) &&
+        get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        setSelectRoleView(true);
+        dispatch(setSelectedReport({ ...report, index }));
+        dispatch(setSelectedRole(`employer`));
+        dispatch(setMidurData({ role: 'employer' }));
+      } else if (
+        get(savedMidurData, `${businessLine}.operator`, false) &&
+        !get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        role = `operator`;
+        dispatch(setMidurData({ role }));
+      } else if (
+        !get(savedMidurData, `${businessLine}.operator`, false) &&
+        get(savedMidurData, `${businessLine}.employer`, false)
+      ) {
+        role = `employer`;
+        dispatch(setMidurData({ role }));
+      } else {
+        // should not happen - not operator and not employer
+        dispatch(setSelectedReport(null));
+      }
+
+      writeToBam({
+        eventName: BAM_CONFIG.EVENT_NAME_CLICK_ON_REPORT,
+        screenName: BAM_CONFIG.SCREEN_NAME_REPORTS_AND_APPROVALS_LOBBY,
+        reportName: report.name,
+        linkName: BAM_CONFIG.SELECT_PRODUCTS_MAPPING[selectedRadioButton],
+        userTypeDesc: role == 'operator' ? 'מתפעל' : 'מעסיק',
+        businessLine: props.selectedBusinessLine,
+      });
+
+      if (role) {
+        setSelectRoleView(false);
+        let url = `${report.redirectURL}&assignedRole=${role}`;
+        window.location.href = url;
+      }
+    }
+  };
+  const onTabClick = (event, item, index) => {
+    dispatch(setCurrentTab(index));
+    onReportSelected(event, item, index);
+  };
+
+  const handleStripClick = () => {
+    if (!props.reportDataStripToggleView) dispatch(setFilterStrip());
+    else if (props.openedFilter && !props.reportDataStripToggle) {
+      dispatch(setReportDataStripToggle(true));
+      dispatch(setFilterStrip(false));
+    } else if (!props.openedFilter && props.reportDataStripToggle) {
+      dispatch(setReportDataStripToggle(false));
+      dispatch(setFilterStrip(true));
+    }
+  };
+
+  // The original selection handlers remain responsible for application and BAM behavior.
+  const reports = get(props, 'reports.' + selectedRadioButton, null)
+    ? props.reports[selectedRadioButton]
+    : [];
+  const hasSelectedTab = reports.some((_, index) => props.currentTab === index);
+  const productOptions = [
+    { permission: 'pension', value: 'pension', label: 'פנסיה' },
+    { permission: 'socialBenefit', value: 'gemel-and-hishtalmut', label: 'גמל והשתלמות' },
+    { permission: 'life', value: 'life', label: 'ביטוח חיים' },
+  ]
+    .filter((option) => props.permissions[option.permission])
+    .map((option) => ({
+      value: option.value,
+      label: (
+        <span id={option.value} data-mnr-bo={'radio-button-' + option.value}>
+          {option.label}
+        </span>
+      ),
+    }));
+
+  // RadioGroup's onChange does not fire when the selected radio is clicked again.
+  // Keep the original BAM reporting without calling inputChange twice on a new selection.
+  const handleRadioClick = (event) => {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement &&
+      target.type === 'radio' &&
+      target.name === 'reports-product' &&
+      target.value === selectedRadioButton
+    ) {
+      inputChange(target.value);
+    }
+  };
+
+  // Use individual Menora Tabs so Redux can retain -1 (no selected report tab).
+  // Arrow navigation updates the tab index, as the original Tabs onSelect did.
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex;
+    switch (event.key) {
+      case 'ArrowLeft':
+        nextIndex = (index + 1) % reports.length;
+        break;
+      case 'ArrowRight':
+        nextIndex = (index - 1 + reports.length) % reports.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = reports.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const tabList = event.currentTarget.parentElement;
+    const nextTab = tabList && tabList.querySelectorAll('[role="tab"]')[nextIndex];
+    if (nextTab) nextTab.focus();
+    dispatch(setCurrentTab(nextIndex));
+  };
+
+  const reportIcon = (item) => (
+    <img
+      className="report-icon"
+      data-mnr-bo="product-select-report-icon"
+      src={'./static/icons/' + item.iconName}
+      alt=""
+    />
+  );
+
+  const reportLabel = (item, index) => (
+    <span data-mnr-bo={'product-select-header-' + index}>{item.name}</span>
+  );
+
+  return (
+    <ReportsAndApprovalsStyle {...props.passedProps}>
+      <Accordion
+        dir="rtl"
+        type="single"
+        value={openFilter ? ['reports-settings'] : []}
+        onValueChange={handleStripClick}
+        items={[
+          {
+            value: 'reports-settings',
+            title: (
+              <span data-mnr-bo="reports-amount-strip">
+                {openFilter ? 'הגדרות דוחות ואישורים' : 'פתח הגדרות דוחות ואישורים'}
+              </span>
+            ),
+            content: (
+              <div className="settings-content">
+                <div className="product-select">
+                  <div className="product-options" onClickCapture={handleRadioClick}>
+                    <RadioGroup
+                      id="reports-product"
+                      name="reports-product"
+                      label={
+                        <Typography
+                          as="span"
+                          variant="subheading"
+                          data-mnr-bo="choose-product-title"
+                        >
+                          בחירת מוצר
+                        </Typography>
+                      }
+                      options={productOptions}
+                      value={selectedRadioButton || ''}
+                      onChange={(event) => inputChange(event.target.value)}
+                      orientation={props.isDesktop ? 'horizontal' : 'vertical'}
+                      dir="rtl"
+                    />
+                  </div>
+                  {isDesktop && (
+                    <div
+                      className="product-select-background"
+                      data-mnr-bo="product-select-background"
+                    >
+                      <Illustration src="./static/img/office-3.svg" size="large" />
+                    </div>
+                  )}
+                </div>
+
+                <Divider decorative />
+
+                <div className="report-select">
+                  <Typography
+                    as="h3"
+                    variant="subheading"
+                    data-mnr-bo="product-select-header-title"
+                  >
+                    בחירת סוג דו"ח למוצר הנבחר
+                  </Typography>
+
+                  {isDesktop && (
+                    <div className="desktop-reports">
+                      <div
+                        className="report-tabs"
+                        role="tablist"
+                        aria-label='בחירת סוג דו"ח למוצר הנבחר'
+                        dir="rtl"
+                      >
+                        {reports.map((item, index) => (
+                          <Tab
+                            key={'report-' + index}
+                            id={'product-select-report-click-' + index}
+                            aria-controls={'report-panel-' + index}
+                            selected={props.currentTab === index}
+                            tabIndex={
+                              props.currentTab === index || (index === 0 && !hasSelectedTab)
+                                ? 0
+                                : -1
+                            }
+                            variant="underline"
+                            icon={reportIcon(item)}
+                            onClick={(event) => onTabClick(event, item, index)}
+                            onKeyDown={(event) => handleTabKeyDown(event, index)}
+                          >
+                            <span data-mnr-bo={'product-select-report-click-' + index}>
+                              {reportLabel(item, index)}
+                            </span>
+                          </Tab>
+                        ))}
+                      </div>
+                      <Divider decorative />
+                      {reports.map((item, index) => (
+                        <div
+                          key={'report-panel-' + index}
+                          id={'report-panel-' + index}
+                          role="tabpanel"
+                          aria-labelledby={'product-select-report-click-' + index}
+                          hidden={props.currentTab !== index}
+                        >
+                          {props.currentTab === index && props.selectedReport && isDesktop && (
+                            <ReportsAndApprovalsAction
+                              selectRoleView={selectRoleView}
+                              selectedProduct={selectedRadioButton}
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!isDesktop && (
+                    <div className="mobile-reports">
+                      {reports.map((item, index) => {
+                        const isSelected =
+                          props.selectedReport && props.selectedReport.index == index;
+                        const opensLink = item.redirectURL && checkIfItemWillOpenLink();
+                        const action = isSelected && (
+                          <ReportsAndApprovalsAction
+                            key={'report-action-' + index}
+                            selectRoleView={selectRoleView}
+                            selectedProduct={selectedRadioButton}
+                          />
+                        );
+                        const title = (
+                          <span data-mnr-bo={'product-select-report-click-' + index}>
+                            {reportLabel(item, index)}
+                          </span>
+                        );
+
+                        // Direct navigation must run the existing handler, without
+                        // presenting a disclosure control for a non-expandable report.
+                        if (opensLink) {
+                          return (
+                            <React.Fragment key={index}>
+                              <Button
+                                id={'product-select-report-click-' + index}
+                                variant="outline"
+                                fullWidth
+                                onClick={(event) => onReportSelected(event, item, index)}
+                              >
+                                <span className="report-button-content">
+                                  {reportIcon(item)}
+                                  {title}
+                                </span>
+                              </Button>
+                              {action}
+                            </React.Fragment>
+                          );
+                        }
+
+                        return (
+                          <Accordion
+                            key={index}
+                            dir="rtl"
+                            type="single"
+                            headingLevel={4}
+                            value={isSelected ? [String(index)] : []}
+                            onValueChange={() => onReportSelected(undefined, item, index)}
+                            items={[
+                              {
+                                value: String(index),
+                                title: (
+                                  <span id={'product-select-report-click-' + index}>{title}</span>
+                                ),
+                                icon: reportIcon(item),
+                                content: action,
+                              },
+                            ]}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      {get(props, 'generalModal.visible', false) && <GeneralMessageModal />}
+    </ReportsAndApprovalsStyle>
+  );
+
+  function getFirstAvailableRadio() {
+    const order = [
+      { key: 'pension', value: 'pension' },
+      { key: 'socialBenefit', value: 'gemel-and-hishtalmut' },
+      { key: 'life', value: 'life' },
+    ];
+    for (let orderItem of order) {
+      if (props.permissions[orderItem.key]) {
+        return orderItem.value;
+      }
+    }
+  }
+};
+
+const ReportsAndApprovalsStyle = styled.div`
+  width: 100%;
+  min-width: 0;
+
+  .settings-content,
+  .report-select {
+    display: flex;
+    flex-direction: column;
+    gap: ${Space4};
+    min-width: 0;
+  }
+
+  .product-select {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: ${Space6};
+    min-width: 0;
+  }
+
+  .product-options {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .product-select-background {
+    flex-shrink: 0;
+    max-width: 30%;
+  }
+
+  @media (max-width: 1170px) {
+    .product-select-background {
+      display: none;
+    }
+  }
+
+  .desktop-reports {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: ${Space3};
+  }
+
+  .report-tabs {
+    display: flex;
+    gap: ${Space2};
+    overflow-x: auto;
+    min-width: 0;
+  }
+
+  .mobile-reports {
+    display: flex;
+    flex-direction: column;
+    gap: ${Space2};
+  }
+
+  .report-icon {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  .report-button-content {
+    display: inline-flex;
+    align-items: center;
+    gap: ${Space2};
+    min-width: 0;
+  }
+`;
+
+const mapToState = (state) => {
+  return {
+    reports: get(state, 'initialData.configData.reportsData', ''),
+    permissions: get(state, 'initialData.permissionsData'),
+    selectedReport: get(state, 'selectedReport', ''),
+    isDesktop: get(state, 'isDesktop', true),
+    generalModal: get(state, 'generalModal', {}),
+    currentTab: get(state, 'currentTab', 0),
+    openedFilter: get(state, 'openedFilter', true),
+    reportDataStripToggle: get(state, 'reportDataStripToggle', false),
+    reportDataStripToggleView: get(state, 'reportDataStripToggleView', false),
+    selectedBusinessLine: get(state, 'selectedBusinessLine', ''),
+  };
+};
+
+export default connect(mapToState, null)(ReportsAndApprovals);
